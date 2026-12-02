@@ -16,6 +16,18 @@ export function initServiceWorker(): void {
   apply = registerSW({
     immediate: true,
     onNeedRefresh: () => set({ needRefresh: true }),
+    onRegisteredSW: (_swUrl, registration) => {
+      if (!registration) return;
+      const checkForUpdate = () => {
+        if (navigator.onLine && document.visibilityState === 'visible') {
+          void registration.update().catch(() => undefined);
+        }
+      };
+      window.addEventListener('focus', checkForUpdate);
+      window.addEventListener('online', checkForUpdate);
+      document.addEventListener('visibilitychange', checkForUpdate);
+      window.setInterval(checkForUpdate, 60_000);
+    },
     onOfflineReady: () => set({ offlineReady: true }),
     onRegisterError: (e) => set({ error: e instanceof Error ? e.message : String(e) }),
   });
