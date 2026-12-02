@@ -47,6 +47,14 @@ Chaque profil doit être sauvegardé séparément. Les exports JSON contiennent 
 
 Les données locales peuvent être perdues lors d'une réinitialisation du navigateur, d'une désinstallation ou de la perte de l'appareil. Conserve régulièrement une sauvegarde à l'extérieur de l'appareil. Sur iPhone, Safari et l'application installée peuvent avoir des stockages distincts.
 
+## Comptes en ligne et synchronisation multi-appareils
+
+Le mode actuellement publié reste local : il n'utilise pas encore Supabase et ne synchronise pas les appareils.
+
+La préparation de l'architecture cloud est suivie dans [docs/COMPTES_EN_LIGNE_SUPABASE.md](../../docs/COMPTES_EN_LIGNE_SUPABASE.md) et dans la migration SQL `supabase/migrations/20261202090000_cloud_accounts.sql`.
+
+Le modèle retenu est une connexion par adresse e-mail et mot de passe, avec pseudonyme indépendant. La migration prépare les tables et les règles RLS, mais elle ne doit pas être considérée comme une authentification ou une synchronisation déjà opérationnelle. Les données IndexedDB existantes doivent être sauvegardées et migrées explicitement avant tout changement de mode de stockage.
+
 ## Fonctions restant à développer
 
 Suivi corporel avancé, graphiques longue durée pour le poids et les mesures, scan de codes-barres et affichage détaillé des micronutriments.
