@@ -7,15 +7,6 @@ interface BarcodeScannerProps {
   onError: (message: string) => void;
 }
 
-export interface ScannedLabelNutrition {
-  kcal: number | null;
-  protein: number | null;
-  carbs: number | null;
-  fat: number | null;
-  fiber: number | null;
-  rawText: string;
-}
-
 export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
