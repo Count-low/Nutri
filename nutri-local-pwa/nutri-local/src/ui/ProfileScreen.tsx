@@ -51,9 +51,10 @@ export function ProfileScreen({profileName,email,mealCount,foodCount,recipeCount
       const key=row.log_date+'_'+row.category_id;
       const group=grouped.get(key)??[];group.push(row);grouped.set(key,group);
     }
-    const result=Array.from(grouped.entries()).map(([id,items])=>{
+    const result=Array.from(grouped.entries()).flatMap(([id,items])=>{
       const first=items[0];
-      return {id,date:first.log_date,time:items.map(x=>x.eaten_at).sort()[0]??'',categoryId:first.category_id,categoryName:catMap.get(first.category_id)??'Catégorie supprimée',items,kcal:sum(items,'kcal'),protein:sum(items,'protein'),carbs:sum(items,'carbs'),fat:sum(items,'fat')} as MealGroup;
+      if(!first)return [];
+      return [{id,date:first.log_date,time:items.map(x=>x.eaten_at).sort()[0]??'',categoryId:first.category_id,categoryName:catMap.get(first.category_id)??'Catégorie supprimée',items,kcal:sum(items,'kcal'),protein:sum(items,'protein'),carbs:sum(items,'carbs'),fat:sum(items,'fat')} as MealGroup];
     }).sort((a,b)=>b.date.localeCompare(a.date)||b.time.localeCompare(a.time)).slice(0,30);
     setMeals(result);setCategories(cats);
   },[db]);
