@@ -432,3 +432,80 @@ button,input,select,textarea{font-family:inherit}button{transition:background .1
  .social-code-row{align-items:flex-start;flex-direction:column}
  .social-friend-actions{padding-left:0}
 }
+
+
+/* Refonte UX 2026 — fil social prioritaire, bureau et thèmes */
+:root{scroll-behavior:smooth}
+html,body,#root{min-height:100%;transition:background-color .22s ease,color .22s ease}
+button,.panel,.meal-card,.social-post-card,.bottom-nav{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nutrition-shell{transition:max-width .2s ease,padding .2s ease}
+.meal-share-button{width:100%;margin-top:12px;min-height:38px;border:1px solid #47765b;border-radius:11px;background:#1a2c21;color:#c5f0d2;font-size:11px;font-weight:750}
+.social-floating-compose{position:fixed;z-index:35;right:max(22px,calc((100vw - 1180px)/2));bottom:calc(26px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:9px;min-height:54px;padding:0 20px;border:1px solid #a9e7c1;border-radius:999px;background:linear-gradient(135deg,#83e0aa,#49bb80);color:#10271a;box-shadow:0 12px 35px #0005;font-size:15px;font-weight:850}
+.social-floating-compose:hover{transform:translateY(-3px);box-shadow:0 16px 38px #0006}
+.social-compose-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:#050906b8;backdrop-filter:blur(10px);animation:soft-in .16s ease both}
+.social-compose-dialog{width:min(100%,620px);max-height:min(86vh,760px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:22px;background:var(--surface);box-shadow:0 25px 90px #0008;animation:dialog-in .2s ease both}
+.social-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.social-dialog-head>div{display:flex;flex-direction:column;gap:4px}.social-dialog-head strong{font-size:18px}.social-dialog-head small{color:var(--muted);font-size:11px}
+.social-dialog-head button{width:38px;min-height:38px;border:1px solid var(--line);border-radius:50%;background:var(--surface2);color:var(--fg);font-size:22px}
+.social-compose-dialog>label{display:block;margin:12px 0 7px;color:var(--muted);font-size:11px;font-weight:750}
+.social-compose-dialog select,.social-compose-dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg)}
+.social-compose-dialog textarea{min-height:150px;resize:vertical;line-height:1.55}
+.social-compose-dialog .social-compose-footer{margin:8px 0}
+.social-compose-dialog .social-publish-button{margin-top:12px}
+@keyframes soft-in{from{opacity:0}to{opacity:1}}
+@keyframes dialog-in{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.theme-switch{display:flex;gap:8px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.theme-switch button{flex:1;min-height:42px;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:750}
+.theme-switch button.selected{background:var(--surface2);color:var(--fg);box-shadow:0 2px 8px #0002}
+.appearance-settings{margin-bottom:14px}
+@media(min-width:980px){
+  .nutrition-shell{max-width:1540px;padding:26px 56px 70px 280px}
+  .appbar{max-width:1180px;margin:0 auto 22px}
+  .social-screen{max-width:900px;margin:0 auto}
+  .social-feed-list{gap:16px}
+  .social-post-card{padding:22px;border-radius:20px}
+  .social-post-content{font-size:14px}
+  .social-feed-heading{margin-top:28px}
+  .bottom-nav{left:28px;top:50%;width:210px;padding:12px;border-radius:20px}
+  .bottom-nav button{min-height:52px;padding:0 15px}
+  .bottom-nav button.active{box-shadow:inset 3px 0 0 var(--accent)}
+  .social-floating-compose{right:42px;bottom:34px}
+}
+@media(max-width:979px){
+  #root{padding-top:env(safe-area-inset-top)}
+  .nutrition-shell{padding-top:calc(env(safe-area-inset-top) + 10px)}
+  .social-floating-compose{right:16px;bottom:calc(82px + env(safe-area-inset-bottom));min-height:48px;padding:0 17px;font-size:13px}
+}
+@media(max-width:520px){
+  .social-compose-dialog{padding:16px;border-radius:18px}
+  .social-floating-compose{right:14px;bottom:calc(82px + env(safe-area-inset-bottom))}
+  .meal-share-button{min-height:40px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Palette claire */
+:root[data-theme="light"]{color-scheme:light;--bg:#f3f6f3;--surface:#ffffff;--surface2:#e9f0eb;--line:#d8e2da;--fg:#1d2b22;--muted:#66756b;--accent:#278b59;--accent2:#237b50;--danger:#c94c4c;--amber:#a76b19}
+:root[data-theme="light"] html,:root[data-theme="light"] body{background:var(--bg);color:var(--fg)}
+:root[data-theme="light"] .appbar{background:var(--bg);border-color:var(--line)}
+:root[data-theme="light"] .appbar .pill{background:#fff;border-color:var(--line);color:#405348}
+:root[data-theme="light"] .profile-lock-button,:root[data-theme="light"] .settings-button{background:#fff;color:var(--fg);border-color:var(--line)}
+:root[data-theme="light"] .hero-card{background:linear-gradient(145deg,#e1f3e7,#f4faf5);border-color:#c3dfcb;color:#1c3928}
+:root[data-theme="light"] .hero-head>div:first-child>small,:root[data-theme="light"] .energy span,:root[data-theme="light"] .goal-chip{color:#42664f}
+:root[data-theme="light"] .goal-chip{background:#ffffffb8;border-color:#c9dfcf}
+:root[data-theme="light"] .meal-card,:root[data-theme="light"] .panel,:root[data-theme="light"] .stats-controls,:root[data-theme="light"] .stats-series-picker,:root[data-theme="light"] .stats-chart-card,:root[data-theme="light"] .stats-table-card,:root[data-theme="light"] .social-panel,:root[data-theme="light"] .social-compose-card,:root[data-theme="light"] .social-post-card{background:#fff;border-color:var(--line);box-shadow:0 8px 26px #24452d0a}
+:root[data-theme="light"] .social-invite-card{background:linear-gradient(145deg,#e7f5eb,#fff);border-color:#c9dfcf}
+:root[data-theme="light"] .social-feed-empty,:root[data-theme="light"] .social-code-row,:root[data-theme="light"] .food-row,:root[data-theme="light"] .panel input,:root[data-theme="light"] .panel select,:root[data-theme="light"] .modal-card input,:root[data-theme="light"] .modal-card select,:root[data-theme="light"] .social-invite-form input,:root[data-theme="light"] .social-compose-dialog select,:root[data-theme="light"] .social-compose-dialog textarea,:root[data-theme="light"] .social-comment-form input{background:#f6faf7;color:var(--fg);border-color:var(--line)}
+:root[data-theme="light"] .social-post-content,:root[data-theme="light"] .social-comment span,:root[data-theme="light"] .social-comment strong,:root[data-theme="light"] .social-feed-empty strong{color:var(--fg)}
+:root[data-theme="light"] .social-post-interactions button,:root[data-theme="light"] .datebar>button,:root[data-theme="light"] .secondary-button{background:#edf3ee;color:#294534;border-color:var(--line)}
+:root[data-theme="light"] .bottom-nav{background:#fffffff0;border-color:#d6e0d8;box-shadow:0 10px 35px #2846321a;backdrop-filter:blur(18px)}
+:root[data-theme="light"] .bottom-nav button{color:#65756a}
+:root[data-theme="light"] .bottom-nav button.active{background:#e2f2e7;color:#237348}
+:root[data-theme="light"] .settings-sync-card{background:#edf6ef;border-color:#d2e5d7}
+:root[data-theme="light"] .settings-icon{background:#edf5ef;border-color:#d6e4d9}
+:root[data-theme="light"] .settings-accordion{background:#fff;border-color:var(--line)}
+:root[data-theme="light"] .settings-inline-note,:root[data-theme="light"] .restore-preview{background:#f2f7f3;color:#4a5b4f;border-color:var(--line)}
+:root[data-theme="light"] .settings-info-row b{color:var(--fg)}
+:root[data-theme="light"] .settings-file-label{color:var(--fg)}
+:root[data-theme="light"] .meal-share-button{background:#e9f6ed;color:#236c43;border-color:#c5e1ce}
+:root[data-theme="light"] .settings-sync-card p,:root[data-theme="light"] .settings-accordion small{color:var(--muted)}
