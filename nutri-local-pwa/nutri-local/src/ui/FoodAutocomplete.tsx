@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FoodRow } from '../domain/journal.ts';
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr').trim();
@@ -15,8 +15,6 @@ export function FoodAutocomplete({
   const selected = foods.find(food => food.id === selectedId) ?? null;
   const [query, setQuery] = useState(selected?.name ?? '');
   const [open, setOpen] = useState(false);
-
-  useEffect(() => { setQuery(selected?.name ?? ''); }, [selected?.id, selected?.name]);
 
   const results = useMemo(() => {
     const q = normalize(query);
