@@ -47,17 +47,25 @@ function dayRows(entries: LogRow[], start: string, end: string): DayValue[] {
     rows.push(entry);
     grouped.set(entry.log_date, rows);
   }
-  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, rows]) => {
+
+  // Génère chaque date de la période, même sans repas : le tableau et l'axe X
+  // doivent toujours refléter les 7 jours sélectionnés, pas seulement les jours saisis.
+  const days: DayValue[] = [];
+  for (let date = start; date <= end; date = addDays(date, 1)) {
+    const rows = grouped.get(date) ?? [];
     const values = emptyValues();
-    for (const metric of Object.keys(NUTRIENT_FIELD) as Metric[]) {
-      const field = NUTRIENT_FIELD[metric];
-      const data = rows.map(row => row[field]);
-      values[metric] = data.every(value => typeof value === 'number')
-        ? data.reduce((sum, value, i) => sum + Number(value) * rows[i]!.quantity / 100, 0)
-        : null;
+    if (rows.length) {
+      for (const metric of Object.keys(NUTRIENT_FIELD) as Metric[]) {
+        const field = NUTRIENT_FIELD[metric];
+        const data = rows.map(row => row[field]);
+        values[metric] = data.every(value => typeof value === 'number')
+          ? data.reduce((sum, value, i) => sum + Number(value) * rows[i]!.quantity / 100, 0)
+          : null;
+      }
     }
-    return { date, values, entries: rows.length };
-  });
+    days.push({ date, values, entries: rows.length });
+  }
+  return days;
 }
 function periodLabel(key: string, grouping: Grouping): string {
   if (grouping === 'day') return new Date(key + 'T12:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
@@ -86,7 +94,7 @@ function aggregateDays(days: DayValue[], grouping: Grouping, aggregation: Aggreg
           ? available.reduce((a, b) => a + b, 0) / available.length
           : available.reduce((a, b) => a + b, 0);
     }
-    return { key, label: periodLabel(key, grouping), values, days: rows.length, entries: rows.reduce((a, b) => a + b.entries, 0) };
+    return { key, label: periodLabel(key, grouping), values, days: rows.filter(row => row.entries > 0).length, entries: rows.reduce((a, b) => a + b.entries, 0) };
   });
 }
 function niceMax(value: number): number {
@@ -137,7 +145,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
     if (value !== 'custom' && value !== 'all') {
       setStartDate(addDays(today, 1 - Number(value)));
       // Une vue de 7 jours doit montrer chaque journée, pas une unique moyenne hebdomadaire.
-      if (value === '7') setGrouping('day');
+      if (value === '7') { setGrouping('day'); setAggregation('sum'); }
     }
     if (value === 'all' && entries.length) {
       const dates = entries.filter(row => !row.deleted_at).map(row => row.log_date).sort();
@@ -148,6 +156,8 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
   const days = useMemo(() => dayRows(entries, startDate, endDate), [entries, startDate, endDate]);
   const periods = useMemo(() => aggregateDays(days, grouping, aggregation), [days, grouping, aggregation]);
   const selectedMetrics = METRICS.filter(metric => selected.includes(metric.id));
+  const periodEntryCount = days.reduce((sum, day) => sum + day.entries, 0);
+  const recordedDayCount = days.filter(day => day.entries > 0).length;
   const hasCalories = selected.includes('kcal');
   const gramMetrics = selectedMetrics.filter(metric => metric.id !== 'kcal');
   const dualAxis = hasCalories && gramMetrics.length > 0;
@@ -185,7 +195,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
 
   return (
     <section className="stats-dashboard">
-      <div className="stats-heading"><div><h2>Analyse nutritionnelle</h2><p>{loading ? 'Chargement de ton historique…' : dateRangeLabel}</p></div><span className="stats-data-count">{entries.filter(row => !row.deleted_at).length} saisie(s)</span></div>
+      <div className="stats-heading"><div><h2>Analyse nutritionnelle</h2><p>{loading ? 'Chargement de ton historique…' : dateRangeLabel}</p></div><span className="stats-data-count">{periodEntryCount} saisie(s) · {recordedDayCount}/{days.length} jours</span></div>
 
       <div className="stats-controls">
         <label>Période
@@ -202,8 +212,8 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
         <label>Axe X
           <select value={grouping} onChange={event => setGrouping(event.target.value as Grouping)}>
             <option value="day">Par jour</option>
-            <option value="week">Par semaine</option>
-            <option value="month">Par mois</option>
+            <option value="week" disabled={range === "7"}>Par semaine</option>
+            <option value="month" disabled={range === "7"}>Par mois</option>
           </select>
         </label>
         <label>Type de graphique
@@ -218,7 +228,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
         </div>}
       </div>
 
-      {range === '7' && <p className="hint">Sur 7 jours, l’axe X « Par jour » affiche chaque journée renseignée. « Par semaine » regroupe les journées en un seul point (moyenne ou total de la semaine).</p>}
+      {range === '7' && <p className="hint">Les 7 dates sont toujours affichées. Les jours sans repas restent visibles avec « — » et ne sont pas assimilés à zéro.</p>}
 
       <div className="stats-series-picker">
         <div className="stats-control-title">Axe Y · Choisis les courbes à afficher</div>
@@ -248,7 +258,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
         {loading ? <div className="stats-empty">Lecture de l’historique…</div>
           : error ? <div className="stats-empty error">{error}</div>
           : selectedMetrics.length === 0 ? <div className="stats-empty">Sélectionne au moins une mesure sur l’axe Y.</div>
-          : periods.length === 0 ? <div className="stats-empty">Pas encore de données pour cette période. Ajoute des repas dans le journal pour commencer à tracer tes courbes.</div>
+          : periodEntryCount === 0 ? <div className="stats-empty">Aucune saisie sur cette période. Les 7 dates restent visibles ci-dessous ; ajoute un repas au journal pour commencer à tracer tes courbes.</div>
           : (
             <div className="stats-chart-scroll">
               <svg className="stats-svg" viewBox="0 0 720 270" role="img" aria-label="Graphique de suivi nutritionnel">
@@ -299,7 +309,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
           <thead><tr><th>Période</th>{selectedMetrics.map(metric => <th key={metric.id}>{metric.short} ({metric.unit})</th>)}<th>Jours</th></tr></thead>
           <tbody>{periods.slice(-18).reverse().map(row => <tr key={row.key}><td>{row.label}</td>{selectedMetrics.map(metric => <td key={metric.id}>{fmt(row.values[metric.id], 1)}</td>)}<td>{row.days}</td></tr>)}</tbody>
         </table></div>
-        <p className="stats-table-note">Les {Math.min(18, periods.length)} périodes les plus récentes sont affichées. Les calculs utilisent l’ensemble de la période sélectionnée.</p>
+        <p className="stats-table-note">{range === '7' ? 'Les 7 jours calendaires sont affichés. « — » signifie qu’aucune saisie n’a été enregistrée ce jour-là ; ce n’est pas une valeur nulle.' : `Les ${Math.min(18, periods.length)} périodes les plus récentes sont affichées. Les jours sans saisie ne sont pas assimilés à zéro.`}</p>
       </div>}
     </section>
   );
