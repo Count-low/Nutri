@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { appRedirectUrl, supabase } from '../data/supabaseClient.ts';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
@@ -33,7 +33,7 @@ export function AuthScreen({ recovery = false, onRecoveryDone }: { recovery?: bo
     setError('');
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
     setBusy(true);
