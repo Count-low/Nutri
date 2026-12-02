@@ -24,7 +24,7 @@ const asNumber = (value: string): number | null => {
 
 function preferredColumnIndex(lines: string[]): number {
   const context = lines.slice(0, 8).join(' ');
-  const hundred = /(?:pour\\s*|per\\s*)?100\\s*(?:g|ml)\\b/i.exec(context);
+  const hundred = /(?:pour\s*|per\s*)?100\s*(?:g|ml)\b/i.exec(context);
   if (!hundred || hundred.index === undefined) return 0;
   const before = context.slice(0, hundred.index);
   return /(?:portion|serving)/i.test(before) ? 1 : 0;
@@ -44,7 +44,7 @@ function labelHits(line: string): LabelHit[] {
       const start = match.index ?? 0;
       if (definition.key === 'fat') {
         const prefix = line.slice(Math.max(0, start - 28), start);
-        if (/(?:satur|acides?\\s+gras|saturated)/i.test(prefix)) continue;
+        if (/(?:satur|acides?\s+gras|saturated)/i.test(prefix)) continue;
       }
       hits.push({ key: definition.key, start, end: start + match[0].length });
     }
@@ -54,14 +54,14 @@ function labelHits(line: string): LabelHit[] {
 
 function numericValues(segment: string): number[] {
   const withUnits = Array.from(
-    segment.matchAll(/(\\d{1,3}(?:[,.]\\d{1,3})?)\\s*(?:g|gr|grammes?|grams?)\\b/gi),
+    segment.matchAll(/(\d{1,3}(?:[,.]\d{1,3})?)\s*(?:g|gr|grammes?|grams?)\b/gi),
     match => asNumber(match[1] ?? ''),
   ).filter((value): value is number => value !== null);
 
   if (withUnits.length) return withUnits;
 
   return Array.from(
-    segment.matchAll(/(?:^|[^\\d])((?:\\d{1,3})(?:[,.]\\d{1,3})?)(?=$|[^\\d])/g),
+    segment.matchAll(/(?:^|[^\d])((?:\d{1,3})(?:[,.]\d{1,3})?)(?=$|[^\d])/g),
     match => asNumber(match[1] ?? ''),
   ).filter((value): value is number => value !== null);
 }
@@ -79,14 +79,14 @@ function readMacronutrient(segment: string, columnIndex: number): number | null 
 
 function readEnergy(segment: string, columnIndex: number): number | null {
   const kcalValues = Array.from(
-    segment.matchAll(/(\\d{1,4}(?:[,.]\\d{1,2})?)\\s*kcal\\b/gi),
+    segment.matchAll(/(\d{1,4}(?:[,.]\d{1,2})?)\s*kcal\b/gi),
     match => asNumber(match[1] ?? ''),
   ).filter((value): value is number => value !== null);
   const kcal = selectColumn(kcalValues, columnIndex);
   if (kcal !== null && kcal <= 950) return kcal;
 
   const kjValues = Array.from(
-    segment.matchAll(/(\\d{1,5}(?:[,.]\\d{1,2})?)\\s*kJ\\b/gi),
+    segment.matchAll(/(\d{1,5}(?:[,.]\d{1,2})?)\s*kJ\b/gi),
     match => asNumber(match[1] ?? ''),
   ).filter((value): value is number => value !== null);
   const kj = selectColumn(kjValues, columnIndex);
@@ -101,8 +101,8 @@ function readEnergy(segment: string, columnIndex: number): number | null {
  */
 export function parseNutritionLabel(rawText: string): ScannedLabelNutrition {
   const lines = rawText
-    .split(/\\r?\\n/)
-    .map(line => line.replace(/[\\u00a0\\u202f]/g, ' ').replace(/\\s+/g, ' ').trim())
+    .split(/\r?\n/)
+    .map(line => line.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
   const columnIndex = preferredColumnIndex(lines);
   const result: ScannedLabelNutrition = {
@@ -135,14 +135,14 @@ export function parseNutritionLabel(rawText: string): ScannedLabelNutrition {
   // Some packaging layouts put the number and unit on a line separate from “Énergie”.
   if (result.kcal === null) {
     for (const line of lines) {
-      if (!/kcal\\b/i.test(line)) continue;
+      if (!/kcal\b/i.test(line)) continue;
       result.kcal = readEnergy(line, columnIndex);
       if (result.kcal !== null) break;
     }
   }
   if (result.kcal === null) {
     for (const line of lines) {
-      if (!/kJ\\b/i.test(line)) continue;
+      if (!/kJ\b/i.test(line)) continue;
       result.kcal = readEnergy(line, columnIndex);
       if (result.kcal !== null) break;
     }
