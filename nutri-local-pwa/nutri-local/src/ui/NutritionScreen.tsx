@@ -30,7 +30,7 @@ const totals = (items: LogRow[]): Nutrition => {
 };
 const fromFood = (food: FoodRow): Nutrition => ({kcal:food.kcal_100,protein:food.protein_100,carbs:food.carbs_100,fat:food.fat_100,fiber:food.fiber_100});
 const blankN = () => ({kcal:'',protein:'',carbs:'',fat:'',fiber:''});
-const normalizeName = (s:string) => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('fr').trim();
+const normalizeName = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
 interface CiqualFood { c:string; n:string; g:string|null; k:number|null; p:number|null; h:number|null; l:number|null; f:number|null; s:number|null; sf:number|null; sa:number|null; ca:number|null; fe:number|null; na:number|null; }
 
 function MacroLine({n, compact=false}:{n:Nutrition;compact?:boolean}) {
