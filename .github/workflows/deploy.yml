@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app-source.part08'
+      - 'nutri-source.part14'
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
 
       - name: Rebuild project archive
         run: |
-          cat app-source.part* | base64 --decode > /tmp/nutri-app-source.zip
+          cat nutri-source.part* | base64 --decode > /tmp/nutri-app-source.zip
           unzip -o /tmp/nutri-app-source.zip -d .
 
       - name: Install dependencies
