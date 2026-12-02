@@ -123,7 +123,7 @@ export function App() {
     setRt(null);
     setProfileName('');
     if (!supabase) return;
-    const { error: signOutError } = await supabase.auth.signOut();
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
     if (signOutError) setError(signOutError.message);
   };
 
