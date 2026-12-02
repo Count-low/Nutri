@@ -49,9 +49,8 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
     pendingCodeRef.current = null;
 
     const video = videoRef.current;
-    const stream = video?.srcObject;
-    if (stream instanceof MediaStream) {
-      stream.getTracks().forEach(track => track.stop());
+    if (video && video.srcObject instanceof MediaStream) {
+      video.srcObject.getTracks().forEach(track => track.stop());
       video.srcObject = null;
     }
 
