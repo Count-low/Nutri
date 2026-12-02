@@ -5,7 +5,7 @@
 create table if not exists public.nutri_social_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   friend_code text not null unique
-    check (friend_code ~ '^[A-F0-9]{8}$'),
+    check (friend_code ~ '^[A-F0-9]{12}$'),
   created_at timestamptz not null default now()
 );
 
@@ -19,7 +19,7 @@ begin
   insert into public.nutri_social_profiles (user_id, friend_code)
   values (
     new.id,
-    upper(substr(replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 8))
+    upper(substr(replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 12))
   )
   on conflict (user_id) do nothing;
   return new;
@@ -108,6 +108,32 @@ create table if not exists public.nutri_social_posts (
   updated_at timestamptz not null default now(),
   check (char_length(btrim(content)) > 0 or image_path is not null)
 );
+
+
+-- Display names are always taken from the authenticated account profile.
+-- Clients cannot impersonate another pseudonym by editing post/comment payloads.
+create or replace function public.set_nutri_social_post_author_name()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  select p.pseudonym into new.author_name
+  from public.profiles p
+  where p.user_id = new.user_id;
+  if new.author_name is null then
+    raise exception 'Profil Nutri-Local introuvable.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists set_nutri_social_post_author on public.nutri_social_posts;
+create trigger set_nutri_social_post_author
+  before insert or update of user_id, author_name on public.nutri_social_posts
+  for each row execute procedure public.set_nutri_social_post_author_name();
+
 create index if not exists nutri_social_posts_created_idx
   on public.nutri_social_posts (created_at desc);
 create index if not exists nutri_social_posts_user_idx
@@ -172,6 +198,30 @@ create table if not exists public.nutri_social_comments (
   content text not null check (char_length(btrim(content)) between 1 and 600),
   created_at timestamptz not null default now()
 );
+
+
+create or replace function public.set_nutri_social_comment_author_name()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  select p.pseudonym into new.author_name
+  from public.profiles p
+  where p.user_id = new.user_id;
+  if new.author_name is null then
+    raise exception 'Profil Nutri-Local introuvable.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists set_nutri_social_comment_author on public.nutri_social_comments;
+create trigger set_nutri_social_comment_author
+  before insert or update of user_id, author_name on public.nutri_social_comments
+  for each row execute procedure public.set_nutri_social_comment_author_name();
+
 create index if not exists nutri_social_comments_post_idx
   on public.nutri_social_comments (post_id, created_at);
 alter table public.nutri_social_comments enable row level security;
