@@ -31,6 +31,9 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build application
         working-directory: nutri-local-pwa/nutri-local
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build
       - name: Verify build output
         run: test -s nutri-local-pwa/nutri-local/dist/index.html
