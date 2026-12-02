@@ -594,3 +594,167 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .profile-friends-section .social-screen .social-invite-card{box-shadow:none}
 @media(min-width:850px){.profile-meal-list{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-meal-card{align-self:start}}
 @media(max-width:600px){.profile-screen{width:100%;margin:8px auto 110px}.profile-cover{height:138px;border-radius:18px 18px 0 0}.profile-avatar-large{width:92px;height:92px;font-size:36px;transform:translateY(35px)}.profile-identity{padding:44px 15px 16px}.profile-name-row{gap:9px}.profile-name-row .secondary-button{font-size:11px;padding:0 10px}.profile-stats{gap:7px;margin-top:18px}.profile-stats>div{padding:12px 4px}.profile-stats strong{font-size:20px}.profile-quick-stats{margin-bottom:16px}.profile-tabs{margin-bottom:16px}.profile-meal-main{padding:13px 11px;gap:7px}.profile-meal-summary b{font-size:15px}.profile-meal-summary span{font-size:10px}.profile-meal-title strong{font-size:11px}.profile-meal-filters{align-items:stretch}.profile-meal-filters select{flex:1;min-width:100%}.profile-filter-pills{width:100%}.profile-filter-pills button{flex:1;padding:0 8px}.profile-post-grid{gap:5px}}
+
+/* Correctif desktop : libérer la largeur globale et adapter le profil aux grands écrans */
+#root{
+  width:100%;
+  max-width:none;
+  margin:0;
+}
+@media(min-width:700px){
+  .nutrition-shell{
+    width:100%;
+    max-width:1600px;
+  }
+}
+@media(min-width:980px){
+  #root{
+    padding-bottom:0;
+  }
+  .nutrition-shell{
+    width:100%;
+    max-width:1600px;
+    margin:0 auto;
+    padding:28px clamp(32px,4vw,64px) 76px 284px;
+  }
+  .appbar{
+    width:100%;
+    max-width:1180px;
+    margin:0 auto 22px;
+  }
+  .profile-screen{
+    width:100%;
+    max-width:1180px;
+    margin:30px auto 76px;
+  }
+  .profile-cover{
+    height:240px;
+    padding:0 40px;
+  }
+  .profile-cover>span{
+    right:40px;
+    top:30px;
+  }
+  .profile-identity{
+    padding:62px 40px 32px;
+  }
+  .profile-name-row{
+    align-items:flex-start;
+  }
+  .profile-name-row h1{
+    font-size:clamp(28px,2.4vw,36px);
+  }
+  .profile-name-row p{
+    font-size:14px;
+  }
+  .profile-bio{
+    max-width:760px;
+    font-size:14px;
+  }
+  .profile-stats{
+    max-width:760px;
+    gap:16px;
+    margin-top:26px;
+  }
+  .profile-stats>div{
+    padding:20px 14px;
+  }
+  .profile-stats strong{
+    font-size:27px;
+  }
+  .profile-stats span{
+    font-size:13px;
+  }
+  .profile-quick-stats{
+    gap:10px;
+    margin:18px 0 28px;
+  }
+  .profile-quick-stats span{
+    padding:9px 14px;
+    font-size:12px;
+  }
+  .profile-tabs{
+    top:82px;
+    max-width:1180px;
+    margin-bottom:24px;
+    padding:8px;
+    border-radius:16px;
+  }
+  .profile-tabs button{
+    min-height:54px;
+    font-size:14px;
+  }
+  .profile-content-section .profile-section-heading{
+    margin-bottom:20px;
+  }
+  .profile-content-section .profile-section-heading h2{
+    font-size:20px;
+  }
+  .profile-content-section .profile-section-heading span{
+    font-size:13px;
+  }
+  .profile-post-grid{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:18px;
+  }
+  .profile-post-tile{
+    border-radius:17px;
+  }
+  .profile-post-text{
+    padding:20px;
+  }
+  .profile-post-text p{
+    font-size:14px;
+    -webkit-line-clamp:6;
+  }
+  .profile-meal-list{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:16px;
+  }
+  .profile-meal-main{
+    min-height:112px;
+    padding:20px;
+  }
+  .profile-meal-title strong{
+    font-size:14px;
+  }
+  .profile-meal-summary b{
+    font-size:19px;
+  }
+  .profile-meal-summary span{
+    font-size:12px;
+  }
+  .profile-meal-details{
+    padding:0 20px 14px;
+  }
+  .profile-meal-actions{
+    padding:0 20px 18px;
+  }
+  .profile-friends-section .social-screen{
+    max-width:100%;
+  }
+  .profile-private-note{
+    padding:16px 20px;
+    font-size:12px;
+  }
+}
+@media(min-width:1400px){
+  .profile-post-grid{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:20px;
+  }
+}
+@media(min-width:700px) and (max-width:979px){
+  .nutrition-shell{
+    padding-left:28px;
+    padding-right:28px;
+  }
+  .profile-screen{
+    width:min(calc(100% - 24px),1120px);
+    max-width:1120px;
+  }
+  .profile-post-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:12px;
+  }
+}
