@@ -52,8 +52,11 @@ function primaryKey(collection: Collection, row: Row): string {
   return String(key);
 }
 
-function rowTime(row: Row): number {
-  const value = row.updated_at ?? row.archived_at ?? row.deleted_at ?? row.created_at;
+function rowTime(collection: Collection, row: Row): number {
+  // Les catégories par défaut sont recréées à l'installation sur chaque appareil.
+  // Une copie cloud existante doit donc prévaloir tant qu'aucune modification locale n'est datée.
+  if (collection === 'meal_categories' && Number(row.is_default) === 1 && !row.archived_at && !row.updated_at) return 0;
+  const value = row.updated_at ?? row.deleted_at ?? row.archived_at ?? row.created_at;
   if (typeof value !== 'string') return 0;
   const time = Date.parse(value);
   return Number.isFinite(time) ? time : 0;
@@ -193,7 +196,7 @@ export class CloudSyncController {
             toUpload.push({ user_id: this.userId, collection, record_id: recordId, data });
             continue;
           }
-          if (rowTime(data) > rowTime(cloud.data) && rowTime(data) !== 0) {
+          if (rowTime(collection, data) > rowTime(collection, cloud.data) && rowTime(collection, data) !== 0) {
             toUpload.push({ user_id: this.userId, collection, record_id: recordId, data });
           } else {
             remoteToApply.push({ collection, data: cloud.data });
