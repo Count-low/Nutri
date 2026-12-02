@@ -369,24 +369,6 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
 
     </>}
     {!settingsOnly && <>
-    <section className="social-compose-card">
-      <div className="social-card-heading"><div><h2>Partager quelque chose</h2><p>La publication sera visible uniquement par tes amis.</p></div><span className="social-symbol">＋</span></div>
-      <label htmlFor="social-post-type">Type de publication</label>
-      <select id="social-post-type" value={postType} onChange={(event)=>setPostType(event.target.value as PostType)}>
-        <option value="note">Publication</option><option value="meal">Repas</option><option value="recipe">Recette</option><option value="daily_prompt">Question du jour</option><option value="milestone">Petite victoire</option>
-      </select>
-      <label htmlFor="social-post-text">Ton message</label>
-      <textarea id="social-post-text" value={postText} onChange={(event)=>setPostText(event.target.value)} maxLength={1200} placeholder="Qu’as-tu envie de partager avec tes amis ?"/>
-      <div className="social-compose-footer">
-        <label htmlFor="social-photo" className="social-file-label">＋ Ajouter une photo</label>
-        <input id="social-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event)=>setSelectedImage(event.target.files?.[0]??null)}/>
-        <span>{postText.length}/1200 · photo max. 5 Mo</span>
-      </div>
-      {selectedImage && <p className="social-selected-file">Photo sélectionnée : {selectedImage.name}</p>}
-      <button type="button" className="primary-button social-publish-button" disabled={busy || (!postText.trim()&&!selectedImage)} onClick={publish}>{busy?'Publication…':'Partager dans le fil'}</button>
-      <p className="social-private-note">Aucune donnée du journal, aucun poids et aucune statistique ne seront publiés par cette action.</p>
-    </section>
-
     <div className="social-feed-heading"><div><h2>Actualité</h2><p>Les dernières publications de ton cercle</p></div><button type="button" className="secondary-button compact" disabled={loading||busy} onClick={()=>void refresh()}>Actualiser</button></div>
     {loading ? <div className="social-empty">Chargement du fil…</div> :
       posts.length===0 ? <div className="social-empty social-feed-empty"><strong>Ton fil commence ici</strong><p>Quand tes amis auront accepté ton invitation et publié quelque chose, leurs publications apparaîtront ici.</p></div> :
