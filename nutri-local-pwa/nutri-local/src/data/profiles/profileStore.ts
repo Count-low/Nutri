@@ -114,30 +114,38 @@ export async function createLocalProfile(nameInput: string, pin: string): Promis
   const name = nameInput.trim();
   if (name.length < 2 || name.length > 32) throw new Error('Le nom doit contenir entre 2 et 32 caractères.');
   if (!/^\d{6}$/.test(pin)) throw new Error('Choisis un PIN de 6 chiffres.');
+  const id = newId();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  // La dérivation coûteuse est faite AVANT la transaction IndexedDB : celle-ci reste active uniquement pour ses requêtes.
+  const pinHash = await derivePinHash(pin, salt);
   const db = await openRegistry();
   try {
-    const tx = db.transaction(STORE, 'readwrite');
-    const store = tx.objectStore(STORE);
-    const existing = await requestResult(store.getAll()) as StoredProfile[];
-    if (existing.some((p) => p.name.trim().toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'))) {
-      throw new Error('Un profil porte déjà ce nom sur cet appareil.');
-    }
-    const id = newId();
-    // Le premier profil conserve la base Nutri-Local existante : aucune donnée historique n'est déplacée ni supprimée.
-    const databaseName = existing.length === 0 ? 'nutrilocal' : `nutrilocal_profile_${id.replace(/-/g, '')}`;
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const pinHash = await derivePinHash(pin, salt);
-    const profile: StoredProfile = {
-      id, name, databaseName, createdAt: new Date().toISOString(),
-      salt: bytesToHex(salt), pinHash, failedAttempts: 0, lockedUntil: 0,
-    };
-    store.add(profile);
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
+    return await new Promise<LocalProfile>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      let created: LocalProfile | null = null;
+      const all = store.getAll();
+      all.onsuccess = () => {
+        const existing = all.result as StoredProfile[];
+        if (existing.some((p) => p.name.trim().toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'))) {
+          try { tx.abort(); } catch {}
+          reject(new Error('Un profil porte déjà ce nom sur cet appareil.'));
+          return;
+        }
+        // Le premier profil conserve la base Nutri-Local existante : aucune donnée historique n'est déplacée ni supprimée.
+        const databaseName = existing.length === 0 ? 'nutrilocal' : `nutrilocal_profile_${id.replace(/-/g, '')}`;
+        const profile: StoredProfile = {
+          id, name, databaseName, createdAt: new Date().toISOString(),
+          salt: bytesToHex(salt), pinHash, failedAttempts: 0, lockedUntil: 0,
+        };
+        created = toPublic(profile);
+        store.add(profile);
+      };
+      all.onerror = () => { try { tx.abort(); } catch {} reject(all.error ?? new Error('Lecture des profils impossible.')); };
+      tx.oncomplete = () => { if (created) resolve(created); else reject(new Error('La création du profil n’a pas abouti.')); };
       tx.onabort = () => reject(tx.error ?? new Error('Impossible de créer le profil.'));
       tx.onerror = () => reject(tx.error ?? new Error('Erreur lors de la création du profil.'));
     });
-    return toPublic(profile);
   } finally {
     db.close();
   }
