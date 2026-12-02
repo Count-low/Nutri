@@ -14,8 +14,9 @@ import { StatsDashboard } from './StatsDashboard.tsx';
 import { CloudSyncPill } from './CloudSyncPill.tsx';
 import { cloudSyncStatus } from '../data/cloudSync.ts';
 import { AccountSettings } from './AccountSettings.tsx';
+import { SocialScreen } from './SocialScreen.tsx';
 
-type Tab = 'journal' | 'foods' | 'recipes' | 'stats' | 'settings';
+type Tab = 'journal' | 'social' | 'foods' | 'recipes' | 'stats' | 'settings';
 type Modal = 'log' | 'category' | null;
 const nowTime = () => new Date().toTimeString().slice(0,5);
 const num = (v: string) => v.trim() === '' ? null : Number(v.replace(',', '.'));
@@ -209,6 +210,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       })}
       <button className="text-button" onClick={()=>setModal('category')}>+ Créer une catégorie de repas</button>
     </>}
+    {tab==='social'&&<SocialScreen profileName={profileName}/>}
     {tab==='foods'&&<>
       <div className="page-heading"><h1>Mes ingrédients</h1><p>Recherche dans la base officielle Ciqual ou dans les produits de marque, puis ajoute-les à ta bibliothèque personnelle. Tu peux toujours créer tes propres ingrédients et compléments.</p></div>
 
@@ -317,7 +319,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       <StatsDashboard db={rt.db}/>
     </>}
     <nav className="bottom-nav" aria-label="Navigation principale">
-      {([['journal','Journal','⌂'],['foods','Aliments','◉'],['recipes','Recettes','＋'],['stats','Stats','▥'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
+      {([['journal','Journal','⌂'],['social','Fil','♡'],['foods','Aliments','◉'],['recipes','Recettes','＋'],['stats','Stats','▥'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
     </nav>
     {modal==='log'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Ajouter au journal</h2><button onClick={()=>setModal(null)}>×</button></div>
       <label>Aliment ou recette<FoodAutocomplete foods={foods} selectedId={logFood} onSelect={food=>setLogFood(food?.id??'')} placeholder="Saisis 3 caractères ou plus…" /></label>
