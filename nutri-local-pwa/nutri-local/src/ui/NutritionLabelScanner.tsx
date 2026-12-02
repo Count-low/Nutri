@@ -27,8 +27,10 @@ export function NutritionLabelScanner({ onRead, onError }: NutritionLabelScanner
     onError('');
 
     let terminateWorker: (() => Promise<void>) | null = null;
+    let preparedCanvases: HTMLCanvasElement[] = [];
     try {
       const images = await prepareNutritionImages(file);
+      preparedCanvases = [images.enhanced, images.threshold];
       const { createWorker, PSM } = await import('tesseract.js');
       let phase = 0;
       const worker = await createWorker('fra', 1, {
@@ -57,9 +59,9 @@ export function NutritionLabelScanner({ onRead, onError }: NutritionLabelScanner
       let bestConfidence = typeof first.data.confidence === 'number' ? first.data.confidence : 0;
       let best = parseNutritionLabel(bestText);
       let bestScore = scoreNutritionRead(best, bestConfidence);
-      const firstValueCount = [best.kcal, best.protein, best.carbs, best.fat, best.fiber].filter(value => value !== null).length;
+      const firstCoreValueCount = [best.kcal, best.protein, best.carbs, best.fat].filter(value => value !== null).length;
 
-      if (firstValueCount < 5 || bestConfidence < 72) {
+      if (firstCoreValueCount < 4 || bestConfidence < 72) {
         phase = 1;
         setProgress(Math.max(50, progress));
         setStatus('Vérification avec un second traitement de l’image…');
@@ -88,6 +90,10 @@ export function NutritionLabelScanner({ onRead, onError }: NutritionLabelScanner
       onError(error instanceof Error ? error.message : 'La lecture de l’étiquette a échoué.');
       setStatus('');
     } finally {
+      for (const canvas of preparedCanvases) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
       if (terminateWorker) {
         try {
           await terminateWorker();
