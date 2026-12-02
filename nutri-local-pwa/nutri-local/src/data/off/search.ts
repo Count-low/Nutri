@@ -78,10 +78,19 @@ export async function searchOpenFoodFacts(query:string):Promise<OffProduct[]>{
 }
 
 
+/** Normalize GTINs returned by barcode readers or typed with visual separators. */
+export function normalizeBarcodeInput(input: string): string {
+  let value = input.trim();
+  // Some readers prepend GS1 symbology identifiers such as ]E0 or ]C1.
+  value = value.replace(/^\\](?:E0|C1|d2|Q3)/i, '');
+  value = value.replace(/[\\s-]/g, '');
+  return /^\\d{8,14}$/.test(value) ? value : '';
+}
+
 /** Retrieve one food by its EAN/UPC barcode using the official Open Food Facts product API. */
 export async function getOpenFoodFactsByCode(input: string): Promise<OffProduct> {
-  const code = input.replace(/[^0-9]/g, '');
-  if (!/^\\d{8,14}$/.test(code)) throw new Error('Le code-barres doit contenir entre 8 et 14 chiffres.');
+  const code = normalizeBarcodeInput(input);
+  if (!code) throw new Error('Code invalide : saisis un code EAN/UPC composé de 8 à 14 chiffres. Les espaces et tirets sont acceptés.');
   const cached = barcodeCache.get(code);
   if (cached) return cached;
   const wait = 4000 - (Date.now() - lastBarcodeRequestAt);
