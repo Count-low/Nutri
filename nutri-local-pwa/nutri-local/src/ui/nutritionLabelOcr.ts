@@ -165,13 +165,18 @@ interface LoadedImage {
 
 async function loadImage(file: File): Promise<LoadedImage> {
   if (typeof createImageBitmap === 'function') {
-    const bitmap = await createImageBitmap(file);
-    return {
-      source: bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      close: () => bitmap.close(),
-    };
+    try {
+      const bitmap = await createImageBitmap(file);
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        close: () => bitmap.close(),
+      };
+    } catch {
+      // Certains formats d’image ne sont pas décodés par createImageBitmap dans tous les navigateurs.
+      // L’élément Image constitue une solution de repli.
+    }
   }
 
   const url = URL.createObjectURL(file);
