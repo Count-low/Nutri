@@ -10,6 +10,7 @@ import { FoodAutocomplete } from './FoodAutocomplete.tsx';
 import { searchOpenFoodFacts, type OffProduct } from '../data/off/search.ts';
 import { read, req } from '../data/idb/writer.ts';
 import { StatusPill } from './StatusPill.tsx';
+import { StatsDashboard } from './StatsDashboard.tsx';
 
 type Tab = 'journal' | 'foods' | 'recipes' | 'stats' | 'settings';
 type Modal = 'log' | 'category' | null;
@@ -300,7 +301,7 @@ export function NutritionScreen({rt,profileName,onLockProfile}:{rt:Runtime;profi
         <label>Glucides (g)<input type="number" min="0" value={goalCarbs} onChange={e=>setGoalCarbs(e.target.value)} placeholder="250"/></label>
         <label>Lipides (g)<input type="number" min="0" value={goalFat} onChange={e=>setGoalFat(e.target.value)} placeholder="70"/></label>
       </div><button className="primary-button wide" disabled={busy||!goalCalories} onClick={saveGoal}>Enregistrer les objectifs à partir de cette date</button><p className="hint">Les objectifs sont datés : modifier un objectif aujourd’hui ne change pas les journées précédentes.</p></section>
-      <section className="panel"><h2>Historique des 7 derniers jours</h2>{history.length===0?<p className="empty-state">Aucune journée enregistrée sur cette période.</p>:<div className="history-table"><div className="history-header"><span>Jour</span><span>Calories</span><span>Prot.</span><span>Gluc.</span><span>Lip.</span></div>{history.map(row=><button className="history-row" key={row.date} onClick={()=>{setDate(row.date);setTab('journal');}}><span>{new Date(`${row.date}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'})}</span><b>{f(row.n.kcal)}</b><span>{f(row.n.protein,0)}</span><span>{f(row.n.carbs,0)}</span><span>{f(row.n.fat,0)}</span></button>)}</div>}</section>
+      <StatsDashboard db={rt.db}/>
     </>}
     <nav className="bottom-nav">
       {([['journal','Journal','⌂'],['foods','Aliments','◉'],['recipes','Recettes','＋'],['stats','Stats','▥'],['settings','Données','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
