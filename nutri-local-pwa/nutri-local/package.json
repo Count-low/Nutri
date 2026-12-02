@@ -14,7 +14,7 @@
     "react-dom": "19.3.1",
     "workbox-window": "7.4.1",
     "@supabase/supabase-js": "2.120.0",
-    "@zxing/browser": "0.2.1",
+    "@zxing/browser": "0.1.4",
     "tesseract.js": "7.0.0"
   },
   "devDependencies": {
