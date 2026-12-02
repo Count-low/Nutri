@@ -13,6 +13,7 @@ import { StatusPill } from './StatusPill.tsx';
 import { StatsDashboard } from './StatsDashboard.tsx';
 import { CloudSyncPill } from './CloudSyncPill.tsx';
 import { cloudSyncStatus } from '../data/cloudSync.ts';
+import { AccountSettings } from './AccountSettings.tsx';
 
 type Tab = 'journal' | 'foods' | 'recipes' | 'stats' | 'settings';
 type Modal = 'log' | 'category' | null;
@@ -45,7 +46,7 @@ function MacroLine({n, compact=false}:{n:Nutrition;compact?:boolean}) {
   </div>;
 }
 
-export function NutritionScreen({rt,profileName,onSignOut}:{rt:Runtime;profileName:string;onSignOut:()=>void}) {
+export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOut}:{rt:Runtime;profileName:string;email:string;onUpdatePseudonym:(name:string)=>Promise<void>;onSignOut:()=>void}) {
   const [tab,setTab]=useState<Tab>('journal');
   const [date,setDate]=useState(today());
   const [foods,setFoods]=useState<FoodRow[]>([]);
@@ -177,7 +178,7 @@ export function NutritionScreen({rt,profileName,onSignOut}:{rt:Runtime;profileNa
   const shiftDate=(delta:number)=>{const d=new Date(`${date}T12:00:00`);d.setDate(d.getDate()+delta);setDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);};
   const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
 
-  if(tab==='settings') return <div className="nutrition-shell"><div className="appbar"><button className="back-button" onClick={()=>setTab('journal')}>← Journal</button><b>Réglages et sauvegarde</b><button className="profile-lock-button" onClick={onSignOut}>Déconnexion</button></div><DataScreen rt={rt}/></div>;
+  if(tab==='settings') return <div className="nutrition-shell"><div className="appbar"><button className="back-button" onClick={()=>setTab('journal')}>← Journal</button><b>Réglages et sauvegarde</b><button className="profile-lock-button" onClick={onSignOut}>Déconnexion</button></div><AccountSettings email={email} pseudonym={profileName} onSave={onUpdatePseudonym}/><DataScreen rt={rt}/></div>;
 
   return <div className="nutrition-shell">
     <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel · {profileName}</div></div><StatusPill /><CloudSyncPill /><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages">⚙</button></header>
