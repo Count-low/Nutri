@@ -332,7 +332,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
         <p className="source-note">Les 10 dernières recettes sont affichées, ou les 10 premiers résultats après recherche. Supprimer une recette ne retire pas les portions déjà inscrites dans ton journal.</p>
       </section>
     </>}
-    {tab==='profile'&&<ProfileScreen profileName={profileName} email={email} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length}/>}
+    {tab==='profile'&&<ProfileScreen profileName={profileName} email={email} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length} db={rt.db}/>}
     {tab==='stats'&&<>
       <div className="page-heading"><h1>Statistiques</h1><p>Récapitulatif des journées renseignées. Les jours sans saisie ne sont pas inclus dans la moyenne.</p></div>
       <section className="panel"><h2>Objectifs quotidiens</h2><label>Calories (kcal)<input type="number" min="0" value={goalCalories} onChange={e=>setGoalCalories(e.target.value)} placeholder="Ex. 2200"/></label><div className="nutrient-grid">
