@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader } from '@zxing/browser';
+import { normalizeBarcodeInput } from '../data/off/search.ts';
 
 interface BarcodeScannerProps {
   onCode: (code: string) => void;
@@ -14,8 +15,6 @@ export interface ScannedLabelNutrition {
   fiber: number | null;
   rawText: string;
 }
-
-const digitsOnly = (value: string) => value.replace(/[^0-9]/g, '');
 
 export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -56,13 +55,22 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
         videoRef.current,
         (result, _error, callbackControls) => {
           if (!result) return;
-          const code = digitsOnly(result.getText());
+          const rawValue = result.getText();
+          const format = String(result.getBarcodeFormat());
+          const code = normalizeBarcodeInput(rawValue);
+          const supportedFormats = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'];
           callbackControls.stop();
           controlsRef.current = null;
           setScanning(false);
           setStarting(false);
-          if (/^\d{8,14}$/.test(code)) onCode(code);
-          else onError('Le code détecté n’est pas un code produit numérique reconnu. Essaie de cadrer le code-barres EAN ou UPC.');
+          if (!supportedFormats.includes(format)) {
+            onError('Le lecteur a détecté un code de type ' + format + ', pas un code-barres alimentaire EAN/UPC. Cadre les barres noires et blanches du produit.');
+          } else if (code) {
+            onError('');
+            onCode(code);
+          } else {
+            onError('Le code-barres a été détecté (' + format + '), mais sa valeur ne contient pas 8 à 14 chiffres exploitables. Essaie de rapprocher la caméra et de stabiliser le paquet.');
+          }
         },
       );
       controlsRef.current = controls;
@@ -76,9 +84,9 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
   };
 
   const submitManual = () => {
-    const code = digitsOnly(manualCode);
-    if (!/^\d{8,14}$/.test(code)) {
-      onError('Le code doit contenir entre 8 et 14 chiffres.');
+    const code = normalizeBarcodeInput(manualCode);
+    if (!code) {
+      onError('Code invalide : saisis un code EAN/UPC composé de 8 à 14 chiffres. Les espaces et tirets sont acceptés.');
       return;
     }
     onError('');
@@ -96,7 +104,7 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
     <div className="scanner-manual-row">
       <label htmlFor="manual-barcode">Ou saisir le numéro du code-barres</label>
       <div>
-        <input id="manual-barcode" inputMode="numeric" autoComplete="off" value={manualCode} onChange={event => setManualCode(event.target.value)} placeholder="Ex. 3017620422003" maxLength={18}/>
+        <input id="manual-barcode" inputMode="numeric" autoComplete="off" value={manualCode} onChange={event => setManualCode(event.target.value)} placeholder="Ex. 3017620422003" maxLength={24}/>
         <button type="button" className="secondary-button" onClick={submitManual}>Rechercher</button>
       </div>
     </div>
