@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { startRuntime, status, type Runtime } from './runtime.ts';
 import { updates } from './pwa/updates.ts';
 import { StatusPill } from './ui/StatusPill.tsx';
-import { DataScreen } from './ui/DataScreen.tsx';
+import { NutritionScreen } from './ui/NutritionScreen.tsx';
 
 export function App() {
   const [rt, setRt] = useState<Runtime | null>(null);
@@ -15,23 +15,28 @@ export function App() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (!('indexedDB' in window)) { setError("IndexedDB n'est pas disponible dans ce navigateur (navigation privée ?). Aucune donnée ne pourrait être conservée."); return; }
-    startRuntime(() => setStale(true)).then(setRt, (e) => setError(e instanceof Error ? e.message : String(e)));
+    if (!('indexedDB' in window)) {
+      setError("IndexedDB n'est pas disponible dans ce navigateur (navigation privée ?). Aucune donnée ne pourrait être conservée.");
+      return;
+    }
+    startRuntime(() => setStale(true)).then(
+      setRt,
+      (e) => setError(e instanceof Error ? e.message : String(e)),
+    );
   }, []);
 
   return (
     <>
-      <div className="top"><b>Nutri-Local</b><StatusPill /></div>
       {upd.needRefresh && (
-        <div className="warn">
-          Une nouvelle version est prête.{' '}
+        <div className="update-banner">
+          Une nouvelle version de Nutri-Local est prête.
           <button disabled={st.kind === 'saving'} onClick={() => void updates.applyUpdate()}>Mettre à jour</button>
         </div>
       )}
-      {stale && <div className="banner ko">Une autre fenêtre met à jour la base de données. Recharge cette page.</div>}
-      {error && <div className="banner ko">{error}</div>}
-      {!rt && !error && <p className="sub">Ouverture de la base locale…</p>}
-      {rt && <DataScreen rt={rt} />}
+      {stale && <div className="app-error">La base de données a changé dans un autre onglet. Recharge cette page.</div>}
+      {error && <div className="app-error">{error}</div>}
+      {!rt && !error && <div className="loading-screen">Ouverture de Nutri-Local…</div>}
+      {rt && <NutritionScreen rt={rt} />}
     </>
   );
 }
