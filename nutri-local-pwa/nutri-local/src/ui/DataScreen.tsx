@@ -92,10 +92,10 @@ export function DataScreen({ rt }: { rt: Runtime }) {
       <div className={age === null || age > 7 * DAY ? 'warn' : 'card'}>
         <h2>Sauvegarde externe</h2>
         <div className="row"><span>Dernier fichier remis</span><b>{fmt(lastExport.at)}{lastExport.method ? ` (${lastExport.method === 'share' ? 'partage' : 'téléchargement'})` : ''}</b></div>
-        {age === null && <p className="note">Aucune sauvegarde externe. L’enregistrement automatique reste sur cet appareil : s’il perd ses données (navigateur réinitialisé, appareil perdu), tout disparaît.</p>}
+        {age === null && <p className="note">Aucune sauvegarde externe. L’enregistrement automatique est synchronisé avec ton compte lorsqu’une connexion est disponible. L’export JSON reste recommandé comme sauvegarde indépendante.</p>}
         {age !== null && age > 7 * DAY && <p className="note">Dernière sauvegarde il y a plus de 7 jours.</p>}
         <div className="btns" style={{ marginTop: 10 }}><button disabled={busy} onClick={doExport}>Exporter une sauvegarde (JSON)</button></div>
-        <p className="note">« Enregistré » en haut de l’écran signifie : écrit sur cet appareil. Une sauvegarde externe est un fichier conservé AILLEURS (Fichiers/iCloud Drive, ordinateur).</p>
+        <p className="note">Les saisies sont d’abord enregistrées sur cet appareil, puis synchronisées avec ton compte Nutri-Local lorsque le réseau est disponible. L’export JSON fournit une copie indépendante à conserver ailleurs.</p>
         {msg && <p className="note" style={{ color: 'var(--fg)' }}>{msg}</p>}
       </div>
 
@@ -137,7 +137,7 @@ export function DataScreen({ rt }: { rt: Runtime }) {
         <div className="row"><span>Utilisé / quota</span><b>{mb(info?.usageBytes ?? null)} / {mb(info?.quotaBytes ?? null)}</b></div>
         <div className="row"><span>Ouvertures de l’app</span><b>{openCount}</b></div>
         <div className="row"><span>Dernière restauration</span><b>{fmt(lastRestore)}</b></div>
-        <p className="note">Les données de cet appareil ne sont pas partagées avec d’autres appareils. Sur iPhone, l’app installée et Safari ont chacun leurs propres données.</p>
+        <p className="note">Les données personnelles sont associées à ton compte et synchronisées entre tes appareils lorsque la connexion est disponible. Une copie locale est conservée pour permettre l’utilisation hors ligne. Les sauvegardes JSON restent propres à cet appareil.</p>
       </div>
 
       {isIos() && !standalone && (
