@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app-source.part*'
-      - '.github/workflows/deploy.yml'
+      - 'app-source.part08'
   workflow_dispatch:
 
 permissions:
