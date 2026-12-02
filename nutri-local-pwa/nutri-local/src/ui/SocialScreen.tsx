@@ -330,7 +330,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
     {error && <div className="app-error social-message" role="alert">{error}</div>}
     {notice && <div className="social-notice" role="status">{notice}</div>}
 
-    {!settingsOnly && <>
+    {settingsOnly && <>
     <section className="social-invite-card">
       <div className="social-card-heading">
         <div><h2>Ton code ami</h2><p>Partage ce code avec les personnes que tu souhaites inviter.</p></div>
