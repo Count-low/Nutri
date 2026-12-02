@@ -548,3 +548,49 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(max-width:600px){.profile-screen{width:calc(100% - 20px);margin-top:8px}.profile-cover{height:125px;border-radius:18px 18px 0 0}.profile-avatar-large{width:88px;height:88px;font-size:34px;transform:translateY(34px)}.profile-identity{padding:44px 16px 18px}.profile-name-row{align-items:flex-start;flex-wrap:wrap}.profile-name-row h1{font-size:23px}.profile-stats{gap:7px;margin:10px 0 22px}.profile-stats>div{padding:13px 4px}.profile-stats strong{font-size:20px}.profile-post-grid{gap:6px}.profile-post-tile{border-radius:9px}.profile-post-text{padding:9px}.profile-post-text p{font-size:11px}}
 .bottom-nav{grid-template-columns:repeat(7,minmax(0,1fr))}
 @media(prefers-reduced-motion:reduce){.profile-screen{animation:none}}
+
+
+/* Profil social : navigation interne, bibliothèque des repas et cercle d'amis */
+.profile-screen{max-width:980px}
+.profile-cover{height:clamp(150px,22vw,245px);background:radial-gradient(ellipse at 75% 15%,#8bcba455,transparent 35%),radial-gradient(ellipse at 15% 110%,#75a98b55,transparent 40%),linear-gradient(125deg,#142c25,#24563e 55%,#6b9b70)}
+.profile-avatar-large{width:118px;height:118px;font-size:44px;background:var(--card);border-color:var(--card)}
+.profile-identity{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px}
+.profile-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:22px 0 0}
+.profile-stats>div{background:color-mix(in srgb,var(--card) 82%,var(--acc) 18%);border-color:var(--line)}
+.profile-quick-stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 24px}
+.profile-quick-stats span{font-size:12px;color:var(--mute);padding:7px 11px;background:var(--card);border:1px solid var(--line);border-radius:999px}
+.profile-tabs{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:7px;margin:0 0 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.profile-tabs button{min-height:48px;border-radius:12px;background:transparent;color:var(--mute);font-weight:700}
+.profile-tabs button.active{background:var(--card);color:var(--fg);box-shadow:inset 0 -2px var(--acc)}
+.profile-content-section{min-height:260px;animation:profile-enter .2s ease both}
+.profile-content-section .profile-section-heading{margin-bottom:16px}
+.profile-meal-filters{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.profile-filter-pills{display:flex;gap:6px;flex-wrap:wrap}
+.profile-filter-pills button,.profile-meal-actions button{min-height:36px;padding:0 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mute);font-size:12px}
+.profile-filter-pills button.active{background:color-mix(in srgb,var(--acc) 20%,var(--card));border-color:var(--acc);color:var(--fg)}
+.profile-meal-filters select{min-width:170px;max-width:100%;min-height:40px;padding:0 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--fg)}
+.profile-meal-list{display:grid;gap:12px}
+.profile-meal-card{overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:18px;transition:border-color .18s ease,transform .18s ease}
+.profile-meal-card:active{transform:scale(.995)}
+.profile-meal-main{position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;padding:16px;background:transparent;color:var(--fg);border-radius:0}
+.profile-meal-title{display:grid;gap:6px;min-width:0}
+.profile-meal-title strong{font-size:13px;font-weight:600}
+.profile-meal-category{display:inline-flex;width:max-content;max-width:100%;padding:5px 9px;border-radius:999px;background:color-mix(in srgb,var(--acc) 18%,var(--card));color:var(--fg);font-size:11px;font-weight:800}
+.profile-meal-summary{display:grid;gap:3px;text-align:right}
+.profile-meal-summary b{font-size:17px}
+.profile-meal-summary span{font-size:11px;color:var(--mute)}
+.profile-meal-chevron{font-size:18px;color:var(--mute)}
+.profile-meal-details{padding:0 16px 12px;border-top:1px solid var(--line)}
+.profile-meal-details>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);font-size:13px}
+.profile-meal-details small{color:var(--mute)}
+.profile-meal-actions{display:flex;gap:8px;padding:0 16px 14px}
+.profile-meal-actions button{min-height:34px}
+.profile-meal-actions button.is-liked{color:#ff6681;border-color:#ff668166;background:#ff668112}
+.profile-meal-actions button.is-archived{color:var(--acc);border-color:var(--acc)}
+.profile-meal-note{font-size:11px;color:var(--mute);line-height:1.5;margin-top:14px}
+.profile-friends-section .social-screen{width:100%;margin:0}
+.profile-friends-section .social-invite-card{margin-top:0}
+.profile-friends-section .social-screen>.page-heading,.profile-friends-section .social-screen>.social-feed-heading{display:none}
+.profile-friends-section .social-screen .social-invite-card{box-shadow:none}
+@media(min-width:850px){.profile-meal-list{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-meal-card{align-self:start}}
+@media(max-width:600px){.profile-screen{width:100%;margin:8px auto 110px}.profile-cover{height:138px;border-radius:18px 18px 0 0}.profile-avatar-large{width:92px;height:92px;font-size:36px;transform:translateY(35px)}.profile-identity{padding:44px 15px 16px}.profile-name-row{gap:9px}.profile-name-row .secondary-button{font-size:11px;padding:0 10px}.profile-stats{gap:7px;margin-top:18px}.profile-stats>div{padding:12px 4px}.profile-stats strong{font-size:20px}.profile-quick-stats{margin-bottom:16px}.profile-tabs{margin-bottom:16px}.profile-meal-main{padding:13px 11px;gap:7px}.profile-meal-summary b{font-size:15px}.profile-meal-summary span{font-size:10px}.profile-meal-title strong{font-size:11px}.profile-meal-filters{align-items:stretch}.profile-meal-filters select{flex:1;min-width:100%}.profile-filter-pills{width:100%}.profile-filter-pills button{flex:1;padding:0 8px}.profile-post-grid{gap:5px}}
