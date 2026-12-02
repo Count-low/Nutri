@@ -13,8 +13,8 @@ export async function startRuntime(onVersionChange: () => void, databaseName: st
   const sync = userId ? new CloudSyncController(db, userId) : null;
   const writer = new Writer(db, status, (stores) => sync?.notifyLocalWrite(stores));
   try {
-    const install = await openInstallation(writer);
     if (sync) await sync.initialize();
+    const install = await openInstallation(writer);
     return { db, writer, status, install, sync };
   } catch (error) {
     sync?.stop();
