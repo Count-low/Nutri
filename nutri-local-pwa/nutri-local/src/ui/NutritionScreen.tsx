@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Runtime } from '../runtime.ts';
 import { DataScreen } from './DataScreen.tsx';
 import {
