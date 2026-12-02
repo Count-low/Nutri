@@ -32,7 +32,7 @@ create trigger on_auth_user_created_nutri_social_profile
   for each row execute procedure public.handle_new_nutri_social_profile();
 
 insert into public.nutri_social_profiles (user_id, friend_code)
-select u.id, upper(substr(replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 8))
+select u.id, upper(substr(replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 12))
 from auth.users u
 on conflict (user_id) do nothing;
 
