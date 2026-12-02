@@ -261,3 +261,72 @@ button{cursor:pointer}
 .account-email{display:flex;flex-direction:column;gap:4px;padding:10px 0 14px;margin-bottom:12px;border-bottom:1px solid var(--line)}
 .account-email span{font-size:11px;color:var(--muted)}
 .account-email b{font-size:13px;overflow-wrap:anywhere}
+
+/* Nutri-Local — interface épurée et responsive */
+:root{color-scheme:dark;--bg:#101411;--surface:#171d19;--surface2:#202922;--line:#303b33;--fg:#edf3ee;--muted:#a1ada4;--accent:#a8e8c1;--accent2:#70c995;--danger:#ff8b82;--amber:#eac47f}
+html,body{background:var(--bg);color:var(--fg)}body{min-width:320px}#root{min-height:100vh;padding:0 0 calc(82px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font-family:inherit}button{transition:background .16s ease,border-color .16s ease,transform .16s ease}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.nutrition-shell{width:100%;max-width:1120px;margin:0 auto;padding:16px 18px calc(104px + env(safe-area-inset-bottom))}
+.appbar{position:relative;display:flex;align-items:center;gap:10px;padding:12px 0 17px;margin-bottom:16px;border-bottom:1px solid #ffffff0d;flex-wrap:wrap}
+.appbar>div:first-child{min-width:145px;flex:1}.brand{font-size:23px;letter-spacing:-.055em;font-weight:800}.brand-sub{font-size:11px;color:var(--muted)}
+.appbar .pill{font-size:10px;padding:6px 9px;background:#1a211c;border-color:#303b33}
+.settings-button,.back-button{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);min-width:42px;min-height:42px}
+.profile-lock-button{min-height:38px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:#c6d9cd;padding:7px 11px;font-size:11px}
+.page-heading{padding:10px 0 20px}.page-heading h1{font-size:clamp(25px,3vw,34px);line-height:1.12;letter-spacing:-.055em;font-weight:800}.page-heading p{max-width:690px;color:var(--muted);font-size:13px;line-height:1.6;margin-top:8px}
+.section-title{margin:22px 0 12px}.section-title h2,.panel h2,.meal-head b{font-size:15px;letter-spacing:-.02em}.section-title p{font-size:11px;color:var(--muted)}
+.hero-card{background:#19251e;border:1px solid #2d4335;border-radius:20px;padding:20px;margin:12px 0 25px;box-shadow:none}.hero-head>div:first-child>small{color:#b4d7c2}.energy b{font-size:clamp(36px,5vw,46px);letter-spacing:-.06em}.goal-chip{background:#ffffff0b;border-color:#ffffff17;color:#d0dfd5}.macroline{gap:12px}.macroline b{font-size:15px}
+.meal-card,.panel,.stats-controls,.stats-series-picker,.stats-chart-card,.stats-table-card{background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:0 5px 20px #0000000c}
+.meal-card,.panel{padding:17px;margin-bottom:13px}.meal-head{border-color:#ffffff13}.entry-row{border-color:#ffffff0c}.entry-time{color:var(--accent)}
+.primary-button,.secondary-button{min-height:44px;border-radius:12px;padding:10px 15px;font-size:13px;font-weight:750}.primary-button{background:var(--accent);color:#11251a}.primary-button:hover:not(:disabled){background:#baf1cf;transform:translateY(-1px)}.secondary-button{background:var(--surface2);border:1px solid var(--line);color:var(--fg)}.secondary-button:hover:not(:disabled){background:#29352c;border-color:#526456}
+.panel input,.panel select,.modal-card input,.modal-card select,.searchbox input,.profile-form input,.stats-controls select,.stats-date-range input{background:#101611;border-color:#354139;border-radius:11px;color:var(--fg)}
+.panel input:focus,.panel select:focus,.modal-card input:focus,.modal-card select:focus,.searchbox input:focus{border-color:var(--accent2);box-shadow:0 0 0 2px #70c99520}
+.food-row{background:#131914;border-color:#2b352d;border-radius:13px}.mini-add-button{background:var(--accent);color:#11251a;border-radius:10px;font-weight:750}.added-button{background:#202d24;border-color:#36493b;color:#b8d8c3}.recipe-preview{background:#142019;border-color:#2d4a39}
+.datebar{background:var(--surface);border-color:var(--line);border-radius:15px}.datebar>button{background:var(--surface2);border:1px solid var(--line)}
+.bottom-nav{bottom:0;width:min(100%,760px);border:1px solid #ffffff12;border-bottom:0;border-radius:18px 18px 0 0;background:#151c17f2;box-shadow:0 -8px 26px #0003;padding:7px 9px calc(7px + env(safe-area-inset-bottom));backdrop-filter:blur(18px)}
+.bottom-nav button{min-width:0;min-height:54px;border-radius:12px;color:#aab8ad;padding:5px 2px}.bottom-nav button span{font-size:18px}.bottom-nav button small{font-size:10px;font-weight:650}.bottom-nav button.active{background:#26382c;color:#b5edca}.bottom-nav button:hover:not(.active){background:#202a23;color:var(--fg)}
+.settings-page-heading{padding-top:5px}
+.settings-sync-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 17px;margin:0 0 14px;border:1px solid #2e4537;border-radius:16px;background:#17231b}
+.settings-sync-card>div{min-width:0}.settings-sync-card b{font-size:13px}.settings-sync-card p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.5}.settings-sync-card .cloud-sync-pill{flex:none}
+.settings-data{margin:0 0 18px}.settings-section-list{display:flex;flex-direction:column;gap:9px}
+.settings-accordion{border:1px solid var(--line);border-radius:15px;background:var(--surface);overflow:hidden}.settings-accordion[open]{border-color:#405348}
+.settings-accordion>summary{display:flex;align-items:center;gap:12px;min-height:70px;padding:13px 15px;cursor:pointer;list-style:none;transition:background .15s ease}.settings-accordion>summary::-webkit-details-marker{display:none}.settings-accordion>summary:hover{background:#ffffff05}
+.settings-icon{width:38px;height:38px;flex:none;display:grid;place-items:center;border:1px solid #35443a;background:#202b23;color:var(--accent);border-radius:12px;font-size:18px;font-weight:700}
+.settings-summary-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}.settings-summary-copy b{font-size:13px;font-weight:750;color:var(--fg)}.settings-summary-copy small{font-size:10px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.settings-chevron{color:var(--muted);font-size:20px;transition:transform .18s ease}.settings-accordion[open] .settings-chevron{transform:rotate(180deg)}.settings-accordion-body{padding:0 16px 17px 65px}
+.settings-inline-note,.settings-danger-note{padding:11px 12px;border:1px solid #38463b;border-radius:11px;background:#1b251e;color:#b8c5bb;font-size:11px;line-height:1.55;margin:0 0 12px}.settings-inline-note.positive{border-color:#31513d;background:#18271e;color:#b9e8ca}.settings-danger-note{border-color:#67443b;background:#2c201b;color:#f1c5ae;margin:12px 0}
+.settings-file-label{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:700;color:#cbd6cd}.settings-file-label input{width:100%;font-size:12px;min-height:43px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#101611;color:var(--fg)}
+.restore-preview{margin-top:14px;padding:14px;border:1px solid #354239;border-radius:13px;background:#121914}.restore-preview h3{margin:0 0 10px;font-size:13px}
+.settings-info-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #ffffff0c;font-size:11px}.settings-info-row:last-child{border-bottom:0}.settings-info-row span{color:var(--muted);min-width:0}.settings-info-row b{color:#dce7df;text-align:right;overflow-wrap:anywhere}
+.settings-action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.settings-action-row>*{flex:1 1 130px}.secondary-button.compact{min-height:33px;padding:5px 9px;font-size:10px}
+.danger-button{min-height:42px;padding:9px 14px;border:1px solid #7b4540;border-radius:11px;background:#4a2927;color:#ffd9d0;font-weight:750;font-size:12px}.danger-button:hover:not(:disabled){background:#60312e}
+.settings-feedback{padding:12px 14px;margin:12px 0;background:#1d2b21;border:1px solid #385440;border-radius:12px;color:#c5e8ce;font-size:12px;line-height:1.5}
+.settings-signout-button{width:100%;min-height:44px;margin:5px 0 18px;border:1px solid #5b3937;border-radius:12px;background:transparent;color:#e5a9a2;font-size:12px;font-weight:700}.settings-signout-button:hover{background:#2c1e1d}
+.account-settings{margin-bottom:13px}.account-email{border-color:#ffffff12}.account-settings .hint{max-width:620px}
+.stats-heading{align-items:center;margin:15px 0 13px}.stats-heading h2{font-size:17px}.stats-heading p{font-size:11px;color:var(--muted)}.stats-data-count{background:#1d2a21;border-color:#354d3c;color:#c2e9cf;font-variant-numeric:tabular-nums}
+.stats-controls,.stats-series-picker{padding:14px}.stats-control-title{font-size:12px}.stats-metric-option{background:#111813;border-color:#344138;border-radius:10px;min-height:36px;font-size:11px}.stats-aggregation{background:#17231b;border-color:#304639;border-radius:13px}
+.stats-chart-card,.stats-table-card{padding:15px}.stats-chart-title b{font-size:13px}.stats-chart-title small{font-size:10px;color:var(--muted)}.stats-svg{min-width:560px}.stats-empty{min-height:144px}.stats-table-wrap{border:1px solid #ffffff0a;border-radius:10px}.stats-table th{background:#1c241e;color:#b9c6bc}.stats-table td{color:#dde7df}.stats-table td:first-child{color:#b2beb5}.stats-table-note{line-height:1.5}
+.app-error{border-radius:13px;font-size:12px;line-height:1.5}.modal-backdrop{padding:12px}.modal-card{border-radius:20px;background:#182019;border-color:#354139}.profile-footer,.auth-footer{color:#859187}
+@media(min-width:640px){.nutrition-shell{padding-left:26px;padding-right:26px}.stats-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.nutrient-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-sync-card{padding:17px 19px}}
+@media(min-width:980px){
+  #root{padding-bottom:0}
+  .nutrition-shell{max-width:1320px;padding:28px 38px 64px 248px}
+  .appbar{position:sticky;top:0;z-index:18;background:var(--bg);padding:12px 0 20px}
+  .bottom-nav{position:fixed;left:max(18px,calc(50% - 660px + 24px));top:50%;bottom:auto;transform:translateY(-50%);width:184px;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:18px;background:#171e19f5;box-shadow:0 12px 42px #0004}
+  .bottom-nav button{width:100%;min-height:47px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:11px}
+  .bottom-nav button span{width:22px;font-size:17px;text-align:center}.bottom-nav button small{font-size:12px}
+  .page-heading{padding-top:8px;padding-bottom:24px}.stats-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stats-chart-card,.stats-table-card{padding:18px}
+}
+@media(max-width:520px){
+  .nutrition-shell{padding:10px 12px calc(98px + env(safe-area-inset-bottom))}
+  .appbar{gap:7px;padding:8px 0 13px;margin-bottom:12px}.brand{font-size:21px}.brand-sub{font-size:10px}.appbar .pill{font-size:9px;padding:5px 7px}
+  .cloud-sync-pill{max-width:136px}.profile-lock-button{min-height:35px;font-size:10px;padding:6px 8px}.settings-button{min-height:37px;min-width:37px}
+  .hero-card{padding:15px;border-radius:17px;margin:10px 0 21px}.hero-head{gap:7px}.energy b{font-size:36px}.goal-chip{font-size:9px;padding:6px 8px}.macroline{gap:5px}.macroline b{font-size:12px}.macroline small{font-size:9px}
+  .meal-card,.panel{padding:13px;border-radius:14px}.section-title h2{font-size:15px}
+  .bottom-nav{gap:1px;padding-left:4px;padding-right:4px}.bottom-nav button{min-height:51px}.bottom-nav button span{font-size:16px}.bottom-nav button small{font-size:9px}
+  .settings-accordion>summary{min-height:64px;padding:11px}.settings-icon{width:34px;height:34px;border-radius:10px}.settings-accordion-body{padding:0 12px 14px}.settings-info-row{gap:8px;font-size:10px}
+  .settings-sync-card{align-items:flex-start;flex-direction:column}.settings-action-row>*{flex-basis:100%}
+  .stats-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}.stats-series-picker,.stats-chart-card,.stats-table-card{padding:11px}.stats-data-count{font-size:9px;padding:5px 7px}.stats-svg{min-width:560px}
+  .nutrient-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.recipe-line{grid-template-columns:minmax(0,1fr) 82px 30px}
+}
+@media(max-width:360px){.appbar .pill{display:none}.bottom-nav button small{font-size:8px}.stats-controls{grid-template-columns:1fr}.stats-date-range{grid-template-columns:1fr}.nutrient-grid{grid-template-columns:1fr}}
