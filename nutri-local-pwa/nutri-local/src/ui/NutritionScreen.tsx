@@ -17,7 +17,6 @@ import { AccountSettings } from './AccountSettings.tsx';
 import { SocialScreen } from './SocialScreen.tsx';
 import { ProfileScreen } from './ProfileScreen.tsx';
 import { BarcodeScanner } from './FoodScanners.tsx';
-import { NutritionLabelScanner, type ScannedLabelNutrition } from './NutritionLabelScanner.tsx';
 
 type Tab = 'journal' | 'social' | 'foods' | 'stats' | 'profile' | 'settings';
 type Modal = 'log' | 'category' | null;
@@ -91,8 +90,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const [barcodeLoading,setBarcodeLoading]=useState(false);
   const [barcodeError,setBarcodeError]=useState('');
   const [scannedProduct,setScannedProduct]=useState<OffProduct|null>(null);
-  const [labelResult,setLabelResult]=useState<ScannedLabelNutrition|null>(null);
-  const [draftSource,setDraftSource]=useState<'manual'|'off'|'label'>('manual');
+  const [draftSource,setDraftSource]=useState<'manual'|'off'>('manual');
   const [draftProduct,setDraftProduct]=useState<OffProduct|null>(null);
   const cloudState = useSyncExternalStore(cloudSyncStatus.subscribe, cloudSyncStatus.getSnapshot);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('nutri-theme',theme);}catch{}},[theme]);
@@ -180,9 +178,9 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
         originRef:draftSource==='off'&&draftProduct?'off:'+draftProduct.code:null,
         notes:draftSource==='off'&&draftProduct
           ? 'Source : Open Food Facts (fiche '+draftProduct.url+'). Valeurs à vérifier sur l’emballage.'
-          : draftSource==='label'?'Valeurs préremplies par lecture OCR de l’étiquette, vérifiées par l’utilisateur.':null,
+          : null,
       });
-      setNewFoodName('');setNewFoodN(blankN());setDraftSource('manual');setDraftProduct(null);setScannedProduct(null);setLabelResult(null);setManualFormOpen(false);
+      setNewFoodName('');setNewFoodN(blankN());setDraftSource('manual');setDraftProduct(null);setScannedProduct(null);setManualFormOpen(false);
     });
   };
   const addCiqualFood = (item:CiqualFood) => void run(async()=>{
@@ -210,18 +208,6 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       openIngredientForm();
     } catch(e) {setBarcodeError(e instanceof Error?e.message:String(e));}
     finally {setBarcodeLoading(false);}
-  };
-  const applyLabelResult = () => {
-    if(!labelResult)return;
-    setNewFoodN(old=>({
-      kcal:labelResult.kcal===null?old.kcal:String(labelResult.kcal),
-      protein:labelResult.protein===null?old.protein:String(labelResult.protein),
-      carbs:labelResult.carbs===null?old.carbs:String(labelResult.carbs),
-      fat:labelResult.fat===null?old.fat:String(labelResult.fat),
-      fiber:labelResult.fiber===null?old.fiber:String(labelResult.fiber),
-    }));
-    if(!draftProduct)setDraftSource('label');
-    openIngredientForm();
   };
   const addOffFood = (product:OffProduct) => void run(async()=>{
     await saveIngredient(rt.writer,{name:product.name,brand:product.brand??undefined,basis:'g',nutrition:product.nutrition,origin:'off_copy',originRef:'off:'+product.code,notes:'Source : Open Food Facts (fiche '+product.url+'). Valeurs déclarées par la communauté, à vérifier sur l’emballage.'});
@@ -295,7 +281,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
             <details className="library-sub-accordion" ref={manualFormRef} open={manualFormOpen} onToggle={event=>setManualFormOpen(event.currentTarget.open)}>
               <summary><span className="library-mini-icon">＋</span><span><strong>Créer un ingrédient personnalisé</strong><small>Ajouter un aliment ou un complément avec ses valeurs pour 100 g</small></span><span className="library-chevron">⌄</span></summary>
               <div className="library-sub-content">
-                {draftSource!=='manual'&&<p className="scanner-success">{draftSource==='off'?'Données récupérées depuis Open Food Facts.':'Valeurs proposées par la lecture de ton étiquette.'} Vérifie et complète les champs avant l’enregistrement.</p>}
+                {draftSource==='off'&&<p className="scanner-success">Données récupérées depuis Open Food Facts. Vérifie et complète les champs avant l’enregistrement.</p>}
                 <label>Nom de l’aliment ou du complément<input value={newFoodName} onChange={e=>setNewFoodName(e.target.value)} placeholder="Ex. Whey vanille, créatine, magnésium"/></label>
                 {draftProduct?.brand&&<p className="hint">Marque récupérée : {draftProduct.brand}</p>}
                 <div className="nutrient-grid">
@@ -323,19 +309,6 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
                   <button type="button" className="secondary-button" onClick={openIngredientForm}>Vérifier les données préremplies</button>
                   <a className="product-source" href={scannedProduct.url} target="_blank" rel="noreferrer">Consulter la fiche Open Food Facts</a>
                 </div>}
-              </div>
-            </details>
-            <details className="library-sub-accordion">
-              <summary><span className="library-mini-icon">▧</span><span><strong>Scanner une étiquette nutritionnelle</strong><small>Photographier le tableau pour préremplir les valeurs</small></span><span className="library-chevron">⌄</span></summary>
-              <div className="library-sub-content">
-                <NutritionLabelScanner onRead={setLabelResult} onError={setBarcodeError}/>
-                {labelResult&&<div className="scan-result-card">
-                  <span className="scan-result-tag">VALEURS DÉTECTÉES · À VÉRIFIER</span>
-                  <div className="scan-result-macros"><span>{f(labelResult.kcal)} kcal</span><span>P {f(labelResult.protein,1)} g</span><span>G {f(labelResult.carbs,1)} g</span><span>L {f(labelResult.fat,1)} g</span><span>Fibres {f(labelResult.fiber,1)} g</span></div>
-                  <button type="button" className="primary-button" onClick={applyLabelResult}>Préremplir mon ingrédient</button>
-                  <details className="ocr-raw-text"><summary>Voir le texte reconnu par la caméra</summary><pre>{labelResult.rawText}</pre></details>
-                </div>}
-                {barcodeError&&<p className="search-error">{barcodeError}</p>}
               </div>
             </details>
             <details className="library-sub-accordion">
