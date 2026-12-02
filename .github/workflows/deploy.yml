@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         working-directory: nutri-local-pwa/nutri-local
         run: npm install --no-audit --no-fund
+      - name: Test nutrition label parser
+        working-directory: nutri-local-pwa/nutri-local
+        run: npm run test:ocr
       - name: Build application
         working-directory: nutri-local-pwa/nutri-local
         env:
