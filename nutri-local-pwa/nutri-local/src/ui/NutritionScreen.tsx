@@ -437,7 +437,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       <StatsDashboard db={rt.db}/>
     </>}
     <nav className="bottom-nav" aria-label="Navigation principale">
-      {([['social','Fil','◉'],['journal','Journal','⌂'],['foods','Aliments','▤'],['recipes','Recettes','＋'],['stats','Stats','▥'],['profile','Profil','●'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
+      {([['social','Fil','◉'],['journal','Journal','⌂'],['foods','Aliments','▤'],['stats','Stats','▥'],['profile','Profil','●'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
     </nav>
     {modal==='log'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Ajouter au journal</h2><button onClick={()=>setModal(null)}>×</button></div>
       <label>Aliment ou recette<FoodAutocomplete foods={foods} selectedId={logFood} onSelect={food=>setLogFood(food?.id??'')} placeholder="Saisis 3 caractères ou plus…" /></label>
