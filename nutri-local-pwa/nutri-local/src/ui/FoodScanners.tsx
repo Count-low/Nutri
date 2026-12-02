@@ -61,7 +61,7 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
           controlsRef.current = null;
           setScanning(false);
           setStarting(false);
-          if (/^\\d{8,14}$/.test(code)) onCode(code);
+          if (/^\d{8,14}$/.test(code)) onCode(code);
           else onError('Le code détecté n’est pas un code produit numérique reconnu. Essaie de cadrer le code-barres EAN ou UPC.');
         },
       );
@@ -77,7 +77,7 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
 
   const submitManual = () => {
     const code = digitsOnly(manualCode);
-    if (!/^\\d{8,14}$/.test(code)) {
+    if (!/^\d{8,14}$/.test(code)) {
       onError('Le code doit contenir entre 8 et 14 chiffres.');
       return;
     }
@@ -106,14 +106,16 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
 function readValue(line: string, label: RegExp): number | null {
   if (!label.test(line)) return null;
   if (/satur|sature|saturés|satures|dont acides gras/i.test(line)) return null;
-  const match = line.match(/(\\d{1,4}(?:[,.]\\d{1,3})?)/);
+  const match = line.match(/(\d{1,4}(?:[,.]\d{1,3})?)/);
   if (!match) return null;
-  const value = Number(match[1].replace(',', '.'));
+  const token = match[1];
+  if (!token) return null;
+  const value = Number(token.replace(',', '.'));
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 export function parseNutritionLabel(rawText: string): ScannedLabelNutrition {
-  const lines = rawText.split(/\\r?\\n/).map(line => line.replace(/\\s+/g, ' ').trim()).filter(Boolean);
+  const lines = rawText.split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const find = (pattern: RegExp) => {
     for (const line of lines) {
       const value = readValue(line, pattern);
@@ -125,18 +127,22 @@ export function parseNutritionLabel(rawText: string): ScannedLabelNutrition {
   let kcal: number | null = null;
   for (const line of lines) {
     if (!/kcal/i.test(line)) continue;
-    const match = line.match(/(\\d{1,4}(?:[,.]\\d{1,3})?)\\s*kcal/i);
+    const match = line.match(/(\d{1,4}(?:[,.]\d{1,3})?)\s*kcal/i);
     if (match) {
-      const value = Number(match[1].replace(',', '.'));
+      const token = match[1];
+      if (!token) continue;
+      const value = Number(token.replace(',', '.'));
       if (Number.isFinite(value)) { kcal = value; break; }
     }
   }
   if (kcal === null) {
     for (const line of lines) {
       if (!/énergie|energie|energy/i.test(line) || !/kj/i.test(line)) continue;
-      const match = line.match(/(\\d{1,5}(?:[,.]\\d{1,2})?)\\s*kJ/i);
+      const match = line.match(/(\d{1,5}(?:[,.]\d{1,2})?)\s*kJ/i);
       if (match) {
-        const value = Number(match[1].replace(',', '.')) / 4.184;
+        const token = match[1];
+        if (!token) continue;
+        const value = Number(token.replace(',', '.')) / 4.184;
         if (Number.isFinite(value)) { kcal = Math.round(value * 10) / 10; break; }
       }
     }
@@ -146,7 +152,7 @@ export function parseNutritionLabel(rawText: string): ScannedLabelNutrition {
     kcal,
     protein: find(/protéines|proteines|protein/i),
     carbs: find(/glucides|carbohydrates|carbs/i),
-    fat: find(/matières grasses|matieres grasses|lipides|total fat|fat\\s*:/i),
+    fat: find(/matières grasses|matieres grasses|lipides|total fat|fat\s*:/i),
     fiber: find(/fibres|fibers|fibre/i),
     rawText,
   };
