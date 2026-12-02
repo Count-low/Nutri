@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
 import type { Runtime } from '../runtime.ts';
 import { DataScreen } from './DataScreen.tsx';
 import {
@@ -7,7 +7,7 @@ import {
   type CategoryRow, type FoodRow, type LogRow, type Nutrition, type IngredientSnapshot,
 } from '../domain/journal.ts';
 import { FoodAutocomplete } from './FoodAutocomplete.tsx';
-import { searchOpenFoodFacts, type OffProduct } from '../data/off/search.ts';
+import { getOpenFoodFactsByCode, searchOpenFoodFacts, type OffProduct } from '../data/off/search.ts';
 import { read, req } from '../data/idb/writer.ts';
 import { StatusPill } from './StatusPill.tsx';
 import { StatsDashboard } from './StatsDashboard.tsx';
@@ -16,8 +16,9 @@ import { cloudSyncStatus } from '../data/cloudSync.ts';
 import { AccountSettings } from './AccountSettings.tsx';
 import { SocialScreen } from './SocialScreen.tsx';
 import { ProfileScreen } from './ProfileScreen.tsx';
+import { BarcodeScanner, NutritionLabelScanner, type ScannedLabelNutrition } from './FoodScanners.tsx';
 
-type Tab = 'journal' | 'social' | 'foods' | 'recipes' | 'stats' | 'profile' | 'settings';
+type Tab = 'journal' | 'social' | 'foods' | 'stats' | 'profile' | 'settings';
 type Modal = 'log' | 'category' | null;
 const nowTime = () => new Date().toTimeString().slice(0,5);
 const num = (v: string) => v.trim() === '' ? null : Number(v.replace(',', '.'));
@@ -84,6 +85,14 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const [offError,setOffError]=useState('');
   const [offLoading,setOffLoading]=useState(false);
   const [recipeSearch,setRecipeSearch]=useState('');
+  const [manualFormOpen,setManualFormOpen]=useState(false);
+  const manualFormRef=useRef<HTMLDetailsElement|null>(null);
+  const [barcodeLoading,setBarcodeLoading]=useState(false);
+  const [barcodeError,setBarcodeError]=useState('');
+  const [scannedProduct,setScannedProduct]=useState<OffProduct|null>(null);
+  const [labelResult,setLabelResult]=useState<ScannedLabelNutrition|null>(null);
+  const [draftSource,setDraftSource]=useState<'manual'|'off'|'label'>('manual');
+  const [draftProduct,setDraftProduct]=useState<OffProduct|null>(null);
   const cloudState = useSyncExternalStore(cloudSyncStatus.subscribe, cloudSyncStatus.getSnapshot);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('nutri-theme',theme);}catch{}},[theme]);
   const shareMeal=(cat:CategoryRow, group:LogRow[], n:Nutrition)=>{
@@ -155,10 +164,25 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
     if(!logCategory){setError('Aucune catégorie de repas disponible.');return;}
     void run(async()=>{await addFoodLog(rt.writer,selectedFood,logCategory,date,logTime,Number(logGrams));setModal(null);setLogGrams('100');});
   };
+  const openIngredientForm = () => {
+    setManualFormOpen(true);
+    window.setTimeout(()=>manualFormRef.current?.scrollIntoView({behavior:'smooth',block:'center'}),100);
+  };
   const submitFood = () => {
     const nutrition: Nutrition={kcal:num(newFoodN.kcal),protein:num(newFoodN.protein),carbs:num(newFoodN.carbs),fat:num(newFoodN.fat),fiber:num(newFoodN.fiber)};
-    if(['kcal','protein','carbs','fat'].some(k=>newFoodN[k as keyof typeof newFoodN].trim()==='')){setError('Renseigne les kcal, protéines, glucides et lipides pour 100 g.');return;}
-    void run(async()=>{await saveIngredient(rt.writer,{name:newFoodName,basis:'g',nutrition});setNewFoodName('');setNewFoodN(blankN());});
+    if(!newFoodName.trim()){setError('Donne un nom à cet ingrédient.');openIngredientForm();return;}
+    if(['kcal','protein','carbs','fat'].some(k=>newFoodN[k as keyof typeof newFoodN].trim()==='')){setError('Renseigne les kcal, protéines, glucides et lipides pour 100 g.');openIngredientForm();return;}
+    void run(async()=>{
+      await saveIngredient(rt.writer,{
+        name:newFoodName,brand:draftProduct?.brand??undefined,basis:'g',nutrition,
+        origin:draftSource==='off'?'off_copy':'manual',
+        originRef:draftSource==='off'&&draftProduct?'off:'+draftProduct.code:null,
+        notes:draftSource==='off'&&draftProduct
+          ? 'Source : Open Food Facts (fiche '+draftProduct.url+'). Valeurs à vérifier sur l’emballage.'
+          : draftSource==='label'?'Valeurs préremplies par lecture OCR de l’étiquette, vérifiées par l’utilisateur.':null,
+      });
+      setNewFoodName('');setNewFoodN(blankN());setDraftSource('manual');setDraftProduct(null);setScannedProduct(null);setLabelResult(null);setManualFormOpen(false);
+    });
   };
   const addCiqualFood = (item:CiqualFood) => void run(async()=>{
     await saveIngredient(rt.writer,{name:item.n,basis:'g',nutrition:{kcal:item.k,protein:item.p,carbs:item.h,fat:item.l,fiber:item.f},origin:'reference_copy',originRef:'ciqual:'+item.c,notes:'Source : Anses, Table Ciqual 2025 (DOI 10.57745/RDMHWY). Valeurs pour 100 g.'});
@@ -169,6 +193,34 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
     try { setOffProducts(await searchOpenFoodFacts(offQuery)); }
     catch(e){setOffError(e instanceof Error?e.message:String(e));}
     finally {setOffLoading(false);}
+  };
+  const lookupBarcode = async (code:string) => {
+    setBarcodeLoading(true);setBarcodeError('');setScannedProduct(null);
+    try {
+      const product=await getOpenFoodFactsByCode(code);
+      setScannedProduct(product);setDraftProduct(product);setDraftSource('off');setNewFoodName(product.name);
+      setNewFoodN({
+        kcal:product.nutrition.kcal===null?'':String(Math.round(product.nutrition.kcal*10)/10),
+        protein:product.nutrition.protein===null?'':String(product.nutrition.protein),
+        carbs:product.nutrition.carbs===null?'':String(product.nutrition.carbs),
+        fat:product.nutrition.fat===null?'':String(product.nutrition.fat),
+        fiber:product.nutrition.fiber===null?'':String(product.nutrition.fiber),
+      });
+      openIngredientForm();
+    } catch(e) {setBarcodeError(e instanceof Error?e.message:String(e));}
+    finally {setBarcodeLoading(false);}
+  };
+  const applyLabelResult = () => {
+    if(!labelResult)return;
+    setNewFoodN(old=>({
+      kcal:labelResult.kcal===null?old.kcal:String(labelResult.kcal),
+      protein:labelResult.protein===null?old.protein:String(labelResult.protein),
+      carbs:labelResult.carbs===null?old.carbs:String(labelResult.carbs),
+      fat:labelResult.fat===null?old.fat:String(labelResult.fat),
+      fiber:labelResult.fiber===null?old.fiber:String(labelResult.fiber),
+    }));
+    if(!draftProduct)setDraftSource('label');
+    openIngredientForm();
   };
   const addOffFood = (product:OffProduct) => void run(async()=>{
     await saveIngredient(rt.writer,{name:product.name,brand:product.brand??undefined,basis:'g',nutrition:product.nutrition,origin:'off_copy',originRef:'off:'+product.code,notes:'Source : Open Food Facts (fiche '+product.url+'). Valeurs déclarées par la communauté, à vérifier sur l’emballage.'});
@@ -190,7 +242,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   }),[recipeLines,foods]);
   const recipeWeight=previewIngredients.reduce((a,x)=>a+x.quantity_g,0);
   const recipePreview=recipeWeight?recipeNutrition(previewIngredients,recipeWeight):null;
-  const submitRecipe=()=>{try{const ingredients=recipeSnapshots();void run(async()=>{await saveRecipe(rt.writer,recipeName,ingredients);setRecipeName('');setRecipeLines([{foodId:'',grams:'100'}]);setTab('recipes');});}catch(e){setError(e instanceof Error?e.message:String(e));}};
+  const submitRecipe=()=>{try{const ingredients=recipeSnapshots();void run(async()=>{await saveRecipe(rt.writer,recipeName,ingredients);setRecipeName('');setRecipeLines([{foodId:'',grams:'100'}]);setTab('foods');});}catch(e){setError(e instanceof Error?e.message:String(e));}};
   const saveCategory=()=>void run(async()=>{const row=await addCategory(rt.writer,categoryName);setCategoryName('');setLogCategory(row.id);setModal(null);});
   const saveGoal=()=>void run(async()=>{await setGoals(rt.writer,date,{calories:Number(goalCalories),kcal:null,protein:num(goalProtein),carbs:num(goalCarbs),fat:num(goalFat),fiber:null});});
 
@@ -234,103 +286,145 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
     </>}
     {tab==='social'&&<SocialScreen profileName={profileName} draftFromJournal={socialDraft} onDraftConsumed={()=>setSocialDraft(null)}/>}
     {tab==='foods'&&<>
-      <div className="page-heading"><h1>Mes ingrédients</h1><p>Recherche dans la base officielle Ciqual ou dans les produits de marque, puis ajoute-les à ta bibliothèque personnelle. Tu peux toujours créer tes propres ingrédients et compléments.</p></div>
-
-      <section className="panel">
-        <h2>Produits de marque · Open Food Facts</h2>
-        <p className="hint">Pour les yaourts de marque, céréales, barres protéinées, boissons, compléments alimentaires, etc. Cette recherche nécessite une connexion Internet.</p>
-        <form className="off-search" onSubmit={e=>{e.preventDefault();void runOffSearch();}}>
-          <input type="search" value={offQuery} onChange={e=>{setOffQuery(e.target.value);setOffProducts([]);setOffError("");}} placeholder="Ex. skyr, Danone, whey…" />
-          <button type="submit" className="secondary-button" disabled={offLoading||offQuery.trim().length<3}>{offLoading?'Recherche…':'Rechercher'}</button>
-        </form>
-        {offError&&<p className="search-error">{offError}</p>}
-        {offProducts.length>0&&<div className="food-list">
-          {offProducts.map(product=>{
-            const saved=activeFoods.some(food=>food.origin_ref==='off:'+product.code);
-            return <div className="food-row database-row" key={product.code}>
-              <div><b>{product.name}</b><small>{product.brand??'Marque non indiquée'}{product.quantity?' · '+product.quantity:''}</small><small>{f(product.nutrition.kcal)} kcal / 100 g · P {f(product.nutrition.protein,1)} g · G {f(product.nutrition.carbs,1)} g · L {f(product.nutrition.fat,1)} g</small><a className="product-source" href={product.url} target="_blank" rel="noreferrer">Voir la fiche produit</a></div>
-              <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addOffFood(product)}>{saved?'Ajouté':'Ajouter'}</button>
-            </div>;
-          })}
-        </div>}
-        <p className="source-note">Open Food Facts est une base collaborative : les informations peuvent être incomplètes ou erronées. Vérifie toujours l’étiquette du produit. Pour respecter les limites de l’API, cette recherche ne se lance que lorsque tu appuies sur « Rechercher ».</p>
-      </section>
-
-
-      <section className="panel">
-        <h2>Créer un ingrédient personnalisé</h2>
-        <label>Nom de l’aliment ou du complément<input value={newFoodName} onChange={e=>setNewFoodName(e.target.value)} placeholder="Ex. Whey vanille, créatine, magnésium"/></label>
-        <div className="nutrient-grid">
-          <label>Énergie (kcal)<input type="number" min="0" step="0.1" value={newFoodN.kcal} onChange={e=>setNewFoodN({...newFoodN,kcal:e.target.value})} placeholder="360"/></label>
-          <label>Protéines (g)<input type="number" min="0" step="0.1" value={newFoodN.protein} onChange={e=>setNewFoodN({...newFoodN,protein:e.target.value})} placeholder="7"/></label>
-          <label>Glucides (g)<input type="number" min="0" step="0.1" value={newFoodN.carbs} onChange={e=>setNewFoodN({...newFoodN,carbs:e.target.value})} placeholder="78"/></label>
-          <label>Lipides (g)<input type="number" min="0" step="0.1" value={newFoodN.fat} onChange={e=>setNewFoodN({...newFoodN,fat:e.target.value})} placeholder="1.5"/></label>
-          <label>Fibres (g) · facultatif<input type="number" min="0" step="0.1" value={newFoodN.fiber} onChange={e=>setNewFoodN({...newFoodN,fiber:e.target.value})} placeholder="—"/></label>
-        </div>
-        <button className="primary-button wide" disabled={busy} onClick={submitFood}>Enregistrer mon ingrédient</button>
-      </section>
-
-      <section className="panel">
-        <div className="database-heading"><div><h2>Base officielle Ciqual 2025</h2><p className="hint">3 484 aliments français · 3 339 avec une valeur énergétique · recherche hors ligne</p></div><span className="database-count">3 484</span></div>
-        <input type="search" value={ciqualQuery} onChange={e=>setCiqualQuery(e.target.value)} placeholder="Rechercher : poulet, riz, banane…" />
-        {ciqualError&&<p className="search-error">{ciqualError}</p>}
-        {ciqualQuery.trim().length<3&&<p className="hint">Saisis au moins 3 caractères. Les 10 premiers résultats les plus pertinents s’affichent.</p>}
-        {ciqualQuery.trim().length>=3&&ciqualMatches.length===0&&<p className="empty-state">Aucun aliment trouvé dans Ciqual. Tu peux essayer un autre terme ou créer ton aliment manuellement.</p>}
-        <div className="food-list">
-          {ciqualMatches.map(item=>{
-            const saved=activeFoods.some(food=>food.origin_ref==='ciqual:'+item.c);
-            return <div className="food-row database-row" key={item.c}>
-              <div><b>{item.n}</b><small>{item.g??'Aliment Ciqual'} · {f(item.k)} kcal / 100 g</small><small>P {f(item.p,1)} g · G {f(item.h,1)} g · L {f(item.l,1)} g</small></div>
-              <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addCiqualFood(item)}>{saved?'Ajouté':'Ajouter'}</button>
-            </div>;
-          })}
-        </div>
-        <p className="source-note">Source : Anses, Table Ciqual 2025, licence ouverte. Certaines valeurs absentes dans la source restent indiquées « — » et ne sont pas estimées. <a href="https://ciqual.anses.fr/cms/fr/node/19" target="_blank" rel="noreferrer">Consulter la source officielle</a>.</p>
-      </section>
-
-      <section className="panel">
-        <div className="database-heading"><div><h2>Ma bibliothèque d’ingrédients</h2><p className="hint">{activeFoods.length} ingrédient(s) sauvegardé(s) sur cet appareil</p></div></div>
-        <input type="search" value={foodSearch} onChange={e=>setFoodSearch(e.target.value)} placeholder="Filtrer mes ingrédients…" />
-        {filtered.length===0?<p className="empty-state">{activeFoods.length?'Aucun ingrédient correspondant.':'Tes ingrédients ajoutés apparaîtront ici.'}</p>:<div className="food-list">
-          {filtered.map(food=><div className="food-row" key={food.id}>
-            <div><b>{food.name}</b><small>{food.origin==='manual'?'Personnalisé':food.origin==='off_copy'?'Open Food Facts':'Ciqual 2025'} · {f(food.kcal_100)} kcal / 100 g</small></div>
-            <button type="button" className="delete-button" title="Supprimer de ma bibliothèque" aria-label={'Supprimer '+food.name} onClick={()=>removeFood(food)}>×</button>
-          </div>)}
-        </div>}
-        <p className="source-note">Tu vois les 10 derniers ingrédients ajoutés, ou les 10 premiers résultats lorsque tu filtres. La suppression retire l’ingrédient de la bibliothèque, sans effacer les anciens repas ni les recettes déjà enregistrées.</p>
-      </section>
-    </>}
-    {tab==='recipes'&&<>
-      <div className="page-heading"><h1>Mes recettes</h1><p>Compose tes recettes ingrédient par ingrédient. Elles sont enregistrées séparément de ta bibliothèque d’ingrédients et pourront être ajoutées au journal comme un aliment.</p></div>
-      <section className="panel">
-        <h2>Créer une recette</h2>
-        <label>Nom de la recette<input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder="Ex. Poulet, riz et légumes"/></label>
-        {recipeLines.map((line,i)=><div className="recipe-line" key={i}>
-          <label>Ingrédient
-            <FoodAutocomplete foods={activeFoods} selectedId={line.foodId}
-              onSelect={food=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,foodId:food?.id??''}:l))}
-              placeholder="Saisis 3 caractères ou plus…" />
-          </label>
-          <label>Quantité (g)<input type="number" min="1" value={line.grams} onChange={e=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,grams:e.target.value}:l))}/></label>
-          <button type="button" className="delete-button" aria-label="Retirer cet ingrédient" onClick={()=>setRecipeLines(lines=>lines.filter((_,j)=>j!==i))} disabled={recipeLines.length===1}>×</button>
-        </div>)}
-        <button type="button" className="secondary-button wide" onClick={()=>setRecipeLines([...recipeLines,{foodId:'',grams:'100'}])}>+ Ajouter un ingrédient</button>
-        <div className="recipe-preview"><div className="preview-title">Valeurs nutritionnelles calculées pour 100 g</div><div className="preview-weight">Poids total de la recette : {f(recipeWeight)} g</div>{recipePreview&&<MacroLine n={recipePreview} compact/>}</div>
-        <button className="primary-button wide" disabled={busy||activeFoods.length===0} onClick={submitRecipe}>Enregistrer la recette</button>
-        {activeFoods.length===0&&<p className="hint">Ajoute d’abord des ingrédients depuis l’onglet « Aliments ».</p>}
-      </section>
-
-      <section className="panel">
-        <div className="database-heading"><div><h2>Ma bibliothèque de recettes</h2><p className="hint">{savedRecipes.length} recette(s) sauvegardée(s) sur cet appareil</p></div></div>
-        <input type="search" value={recipeSearch} onChange={e=>setRecipeSearch(e.target.value)} placeholder="Rechercher une recette…" />
-        {filteredRecipes.length===0?<p className="empty-state">{savedRecipes.length?'Aucune recette correspondante.':'Tes recettes créées apparaîtront ici.'}</p>:<div className="food-list">
-          {filteredRecipes.map(recipe=><div className="food-row" key={recipe.id}>
-            <div><b>{recipe.name}</b><small>Recette personnelle · {f(recipe.kcal_100)} kcal / 100 g · poids initial {f(recipe.total_weight_g??null)} g</small><small>{recipe.ingredients?.length??0} ingrédient(s) · P {f(recipe.protein_100,1)} g · G {f(recipe.carbs_100,1)} g · L {f(recipe.fat_100,1)} g</small></div>
-            <button type="button" className="delete-button" title="Supprimer de ma bibliothèque" aria-label={'Supprimer '+recipe.name} onClick={()=>removeFood(recipe)}>×</button>
-          </div>)}
-        </div>}
-        <p className="source-note">Les 10 dernières recettes sont affichées, ou les 10 premiers résultats après recherche. Supprimer une recette ne retire pas les portions déjà inscrites dans ton journal.</p>
-      </section>
+      <div className="page-heading"><h1>Aliments & recettes</h1><p>Retrouve tes ingrédients, tes produits scannés, les bases nutritionnelles et tes recettes dans une seule bibliothèque.</p></div>
+      <div className="library-sections">
+        <details className="library-main-accordion" open>
+          <summary><span className="library-section-icon">▤</span><span className="library-summary-copy"><strong>Aliments</strong><small>Créer, scanner, rechercher et gérer tes ingrédients</small></span><span className="library-chevron">⌄</span></summary>
+          <div className="library-main-content">
+            <details className="library-sub-accordion" ref={manualFormRef} open={manualFormOpen} onToggle={event=>setManualFormOpen(event.currentTarget.open)}>
+              <summary><span className="library-mini-icon">＋</span><span><strong>Créer un ingrédient personnalisé</strong><small>Ajouter un aliment ou un complément avec ses valeurs pour 100 g</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                {draftSource!=='manual'&&<p className="scanner-success">{draftSource==='off'?'Données récupérées depuis Open Food Facts.':'Valeurs proposées par la lecture de ton étiquette.'} Vérifie et complète les champs avant l’enregistrement.</p>}
+                <label>Nom de l’aliment ou du complément<input value={newFoodName} onChange={e=>setNewFoodName(e.target.value)} placeholder="Ex. Whey vanille, créatine, magnésium"/></label>
+                {draftProduct?.brand&&<p className="hint">Marque récupérée : {draftProduct.brand}</p>}
+                <div className="nutrient-grid">
+                  <label>Énergie (kcal)<input type="number" min="0" step="0.1" value={newFoodN.kcal} onChange={e=>setNewFoodN({...newFoodN,kcal:e.target.value})} placeholder="360"/></label>
+                  <label>Protéines (g)<input type="number" min="0" step="0.1" value={newFoodN.protein} onChange={e=>setNewFoodN({...newFoodN,protein:e.target.value})} placeholder="7"/></label>
+                  <label>Glucides (g)<input type="number" min="0" step="0.1" value={newFoodN.carbs} onChange={e=>setNewFoodN({...newFoodN,carbs:e.target.value})} placeholder="78"/></label>
+                  <label>Lipides (g)<input type="number" min="0" step="0.1" value={newFoodN.fat} onChange={e=>setNewFoodN({...newFoodN,fat:e.target.value})} placeholder="1.5"/></label>
+                  <label>Fibres (g) · facultatif<input type="number" min="0" step="0.1" value={newFoodN.fiber} onChange={e=>setNewFoodN({...newFoodN,fiber:e.target.value})} placeholder="—"/></label>
+                </div>
+                <p className="source-note">Toutes les valeurs doivent être exprimées pour 100 g (ou 100 ml selon le produit). Les champs restent modifiables.</p>
+                <button className="primary-button wide" disabled={busy} onClick={submitFood}>Enregistrer mon ingrédient</button>
+              </div>
+            </details>
+            <details className="library-sub-accordion">
+              <summary><span className="library-mini-icon">▦</span><span><strong>Scanner un code-barres</strong><small>Lire le code produit puis interroger Open Food Facts</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                <p className="hint">Autorise l’accès à la caméra, cadre le code-barres du paquet ou saisis son numéro. Aucune photo du produit n’est envoyée par le scanner.</p>
+                <BarcodeScanner onCode={code=>void lookupBarcode(code)} onError={setBarcodeError}/>
+                {barcodeLoading&&<p className="scanner-progress">Recherche du produit dans Open Food Facts…</p>}
+                {barcodeError&&<p className="search-error">{barcodeError}</p>}
+                {scannedProduct&&<div className="scan-result-card">
+                  <span className="scan-result-tag">PRODUIT IDENTIFIÉ</span><strong>{scannedProduct.name}</strong>
+                  <small>{scannedProduct.brand??'Marque non renseignée'}{scannedProduct.quantity?' · '+scannedProduct.quantity:''} · Code {scannedProduct.code}</small>
+                  <div className="scan-result-macros"><span>{f(scannedProduct.nutrition.kcal)} kcal</span><span>P {f(scannedProduct.nutrition.protein,1)} g</span><span>G {f(scannedProduct.nutrition.carbs,1)} g</span><span>L {f(scannedProduct.nutrition.fat,1)} g</span></div>
+                  <button type="button" className="secondary-button" onClick={openIngredientForm}>Vérifier les données préremplies</button>
+                  <a className="product-source" href={scannedProduct.url} target="_blank" rel="noreferrer">Consulter la fiche Open Food Facts</a>
+                </div>}
+              </div>
+            </details>
+            <details className="library-sub-accordion">
+              <summary><span className="library-mini-icon">▧</span><span><strong>Scanner une étiquette nutritionnelle</strong><small>Photographier le tableau pour préremplir les valeurs</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                <NutritionLabelScanner onRead={setLabelResult} onError={setBarcodeError}/>
+                {labelResult&&<div className="scan-result-card">
+                  <span className="scan-result-tag">VALEURS DÉTECTÉES · À VÉRIFIER</span>
+                  <div className="scan-result-macros"><span>{f(labelResult.kcal)} kcal</span><span>P {f(labelResult.protein,1)} g</span><span>G {f(labelResult.carbs,1)} g</span><span>L {f(labelResult.fat,1)} g</span><span>Fibres {f(labelResult.fiber,1)} g</span></div>
+                  <button type="button" className="primary-button" onClick={applyLabelResult}>Préremplir mon ingrédient</button>
+                  <details className="ocr-raw-text"><summary>Voir le texte reconnu par la caméra</summary><pre>{labelResult.rawText}</pre></details>
+                </div>}
+                {barcodeError&&<p className="search-error">{barcodeError}</p>}
+              </div>
+            </details>
+            <details className="library-sub-accordion">
+              <summary><span className="library-mini-icon">⌕</span><span><strong>Rechercher dans Open Food Facts</strong><small>Retrouver un produit par son nom ou sa marque</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                <p className="hint">Pour les yaourts de marque, céréales, barres protéinées, boissons, compléments alimentaires, etc.</p>
+                <form className="off-search" onSubmit={e=>{e.preventDefault();void runOffSearch();}}>
+                  <input type="search" value={offQuery} onChange={e=>{setOffQuery(e.target.value);setOffProducts([]);setOffError("");}} placeholder="Ex. skyr, Danone, whey…" />
+                  <button type="submit" className="secondary-button" disabled={offLoading||offQuery.trim().length<3}>{offLoading?'Recherche…':'Rechercher'}</button>
+                </form>
+                {offError&&<p className="search-error">{offError}</p>}
+                {offProducts.length>0&&<div className="food-list">
+                  {offProducts.map(product=>{
+                    const saved=activeFoods.some(food=>food.origin_ref==='off:'+product.code);
+                    return <div className="food-row database-row" key={product.code}>
+                      <div><b>{product.name}</b><small>{product.brand??'Marque non indiquée'}{product.quantity?' · '+product.quantity:''}</small><small>{f(product.nutrition.kcal)} kcal / 100 g · P {f(product.nutrition.protein,1)} g · G {f(product.nutrition.carbs,1)} g · L {f(product.nutrition.fat,1)} g</small><a className="product-source" href={product.url} target="_blank" rel="noreferrer">Voir la fiche produit</a></div>
+                      <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addOffFood(product)}>{saved?'Ajouté':'Ajouter'}</button>
+                    </div>;
+                  })}
+                </div>}
+                <p className="source-note">Open Food Facts est une base collaborative : les informations peuvent être incomplètes ou erronées. Vérifie toujours l’étiquette. Les recherches sont lancées uniquement lorsque tu appuies sur « Rechercher ».</p>
+              </div>
+            </details>
+            <details className="library-sub-accordion">
+              <summary><span className="library-mini-icon">⌕</span><span><strong>Base officielle Ciqual 2025</strong><small>3 484 aliments français · recherche hors ligne</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                <div className="database-heading"><div><h2>Base officielle Ciqual 2025</h2><p className="hint">3 339 aliments avec une valeur énergétique</p></div><span className="database-count">3 484</span></div>
+                <input type="search" value={ciqualQuery} onChange={e=>setCiqualQuery(e.target.value)} placeholder="Rechercher : poulet, riz, banane…" />
+                {ciqualError&&<p className="search-error">{ciqualError}</p>}
+                {ciqualQuery.trim().length<3&&<p className="hint">Saisis au moins 3 caractères. Les 10 premiers résultats les plus pertinents s’affichent.</p>}
+                {ciqualQuery.trim().length>=3&&ciqualMatches.length===0&&<p className="empty-state">Aucun aliment trouvé dans Ciqual. Tu peux essayer un autre terme ou créer ton aliment manuellement.</p>}
+                <div className="food-list">{ciqualMatches.map(item=>{
+                  const saved=activeFoods.some(food=>food.origin_ref==='ciqual:'+item.c);
+                  return <div className="food-row database-row" key={item.c}>
+                    <div><b>{item.n}</b><small>{item.g??'Aliment Ciqual'} · {f(item.k)} kcal / 100 g</small><small>P {f(item.p,1)} g · G {f(item.h,1)} g · L {f(item.l,1)} g</small></div>
+                    <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addCiqualFood(item)}>{saved?'Ajouté':'Ajouter'}</button>
+                  </div>;
+                })}</div>
+                <p className="source-note">Source : Anses, Table Ciqual 2025, licence ouverte. Certaines valeurs absentes restent indiquées « — » et ne sont pas estimées. <a href="https://ciqual.anses.fr/cms/fr/node/19" target="_blank" rel="noreferrer">Consulter la source officielle</a>.</p>
+              </div>
+            </details>
+            <details className="library-sub-accordion">
+              <summary><span className="library-mini-icon">▣</span><span><strong>Ma bibliothèque d’ingrédients</strong><small>{activeFoods.length} ingrédient(s) sauvegardé(s)</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                <input type="search" value={foodSearch} onChange={e=>setFoodSearch(e.target.value)} placeholder="Filtrer mes ingrédients…" />
+                {filtered.length===0?<p className="empty-state">{activeFoods.length?'Aucun ingrédient correspondant.':'Tes ingrédients ajoutés apparaîtront ici.'}</p>:<div className="food-list">
+                  {filtered.map(food=><div className="food-row" key={food.id}>
+                    <div><b>{food.name}</b><small>{food.origin==='manual'?'Personnalisé':food.origin==='off_copy'?'Open Food Facts':'Ciqual 2025'} · {f(food.kcal_100)} kcal / 100 g</small></div>
+                    <button type="button" className="delete-button" title="Supprimer de ma bibliothèque" aria-label={'Supprimer '+food.name} onClick={()=>removeFood(food)}>×</button>
+                  </div>)}
+                </div>}
+                <p className="source-note">La suppression retire l’aliment de la bibliothèque, sans effacer les anciens repas ni les recettes déjà enregistrées.</p>
+              </div>
+            </details>
+          </div>
+        </details>
+        <details className="library-main-accordion">
+          <summary><span className="library-section-icon">✚</span><span className="library-summary-copy"><strong>Recettes</strong><small>Créer une recette et gérer ta bibliothèque</small></span><span className="library-chevron">⌄</span></summary>
+          <div className="library-main-content">
+            <details className="library-sub-accordion">
+              <summary><span className="library-mini-icon">＋</span><span><strong>Créer une recette</strong><small>Assembler des ingrédients et calculer les valeurs pour 100 g</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                <label>Nom de la recette<input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder="Ex. Poulet, riz et légumes"/></label>
+                {recipeLines.map((line,i)=><div className="recipe-line" key={i}>
+                  <label>Ingrédient<FoodAutocomplete foods={activeFoods} selectedId={line.foodId} onSelect={food=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,foodId:food?.id??''}:l))} placeholder="Saisis 3 caractères ou plus…"/></label>
+                  <label>Quantité (g)<input type="number" min="1" value={line.grams} onChange={e=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,grams:e.target.value}:l))}/></label>
+                  <button type="button" className="delete-button" aria-label="Retirer cet ingrédient" onClick={()=>setRecipeLines(lines=>lines.filter((_,j)=>j!==i))} disabled={recipeLines.length===1}>×</button>
+                </div>)}
+                <button type="button" className="secondary-button wide" onClick={()=>setRecipeLines([...recipeLines,{foodId:'',grams:'100'}])}>+ Ajouter un ingrédient</button>
+                <div className="recipe-preview"><div className="preview-title">Valeurs nutritionnelles calculées pour 100 g</div><div className="preview-weight">Poids total de la recette : {f(recipeWeight)} g</div>{recipePreview&&<MacroLine n={recipePreview} compact/>}</div>
+                <button className="primary-button wide" disabled={busy||activeFoods.length===0} onClick={submitRecipe}>Enregistrer la recette</button>
+                {activeFoods.length===0&&<p className="hint">Ajoute d’abord des ingrédients depuis la rubrique « Aliments ».</p>}
+              </div>
+            </details>
+            <details className="library-sub-accordion">
+              <summary><span className="library-mini-icon">▦</span><span><strong>Ma bibliothèque de recettes</strong><small>{savedRecipes.length} recette(s) sauvegardée(s)</small></span><span className="library-chevron">⌄</span></summary>
+              <div className="library-sub-content">
+                <input type="search" value={recipeSearch} onChange={e=>setRecipeSearch(e.target.value)} placeholder="Rechercher une recette…" />
+                {filteredRecipes.length===0?<p className="empty-state">{savedRecipes.length?'Aucune recette correspondante.':'Tes recettes créées apparaîtront ici.'}</p>:<div className="food-list">
+                  {filteredRecipes.map(recipe=><div className="food-row" key={recipe.id}>
+                    <div><b>{recipe.name}</b><small>Recette personnelle · {f(recipe.kcal_100)} kcal / 100 g · poids initial {f(recipe.total_weight_g??null)} g</small><small>{recipe.ingredients?.length??0} ingrédient(s) · P {f(recipe.protein_100,1)} g · G {f(recipe.carbs_100,1)} g · L {f(recipe.fat_100,1)} g</small></div>
+                    <button type="button" className="delete-button" title="Supprimer de ma bibliothèque" aria-label={'Supprimer '+recipe.name} onClick={()=>removeFood(recipe)}>×</button>
+                  </div>)}
+                </div>}
+                <p className="source-note">Les 10 dernières recettes sont affichées, ou les 10 premiers résultats après recherche. Supprimer une recette ne retire pas les portions déjà inscrites dans ton journal.</p>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
     </>}
     {tab==='profile'&&<ProfileScreen profileName={profileName} email={email} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length} db={rt.db}/>}
     {tab==='stats'&&<>
