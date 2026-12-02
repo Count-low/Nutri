@@ -19,20 +19,21 @@ export function ProfileScreen({profileName,email,mealCount,foodCount,recipeCount
   useEffect(()=>{
     let cancelled=false;
     const load=async()=>{
-      if(!supabase){setLoading(false);return;}
+      const client=supabase;
+      if(!client){setLoading(false);return;}
       try{
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user) throw new Error('Reconnecte-toi pour afficher ton profil.');
         const [postResult,friendResult]=await Promise.all([
-          supabase.from('nutri_social_posts').select('id,post_type,content,image_path,created_at').eq('user_id',userData.user.id).order('created_at',{ascending:false}).limit(30),
-          supabase.rpc('get_nutri_social_friends'),
+          client.from('nutri_social_posts').select('id,post_type,content,image_path,created_at').eq('user_id',userData.user.id).order('created_at',{ascending:false}).limit(30),
+          client.rpc('get_nutri_social_friends'),
         ]);
         if(postResult.error) throw postResult.error;
         if(friendResult.error) throw friendResult.error;
         const rows=(postResult.data??[]) as OwnPost[];
         const enriched=await Promise.all(rows.map(async post=>{
           if(!post.image_path) return post;
-          const {data}=await supabase.storage.from('nutri-social').createSignedUrl(post.image_path,600);
+          const {data}=await client.storage.from('nutri-social').createSignedUrl(post.image_path,600);
           return {...post,image_url:data?.signedUrl??null};
         }));
         if(!cancelled){setPosts(enriched);setFriends(Array.isArray(friendResult.data)?friendResult.data.length:0);setError('');}
