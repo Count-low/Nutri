@@ -1,38 +1,52 @@
-# Préparer les comptes en ligne Nutri-Local
+# Comptes en ligne Nutri-Local — configuration et état
 
 ## Choix de connexion
 
 - Connexion : adresse e-mail + mot de passe.
 - Adresse e-mail : sert à la connexion et à la récupération.
-- Pseudonyme : indépendant de l'adresse e-mail, affiché dans l'application et modifiable séparément.
+- Pseudonyme : indépendant de l'adresse e-mail et affiché dans l'application.
 - Les mots de passe sont gérés par Supabase Auth ; Nutri-Local ne les stocke pas dans ses propres tables.
 
-## Architecture de données
+## Déjà en place
+
+- Écran de création de compte, connexion et déconnexion.
+- Confirmation de l'adresse e-mail et récupération du mot de passe par lien.
+- Création automatique d'une ligne de profil via le déclencheur SQL.
+- Base locale IndexedDB distincte pour chaque UUID de compte, sur chaque appareil.
+- Synchronisation cloud des profils, objectifs, catégories, ingrédients/recettes, repas et mesures.
+- Récupération des données cloud à l'ouverture et synchronisation lors des écritures locales, du retour du réseau, du focus et périodiquement si l'application reste ouverte.
+- Stockage local prioritaire : les écritures restent possibles hors connexion pour un compte déjà ouvert sur cet appareil.
+
+## Architecture de données et sécurité
 
 La migration `supabase/migrations/20261202090000_cloud_accounts.sql` crée :
 
 - `public.profiles` : pseudonyme et métadonnées non sensibles du compte.
-- `public.nutri_user_data` : enregistrements JSONB associés à `auth.uid()`, afin de préserver les structures de lignes existantes lors de la future synchronisation.
+- `public.nutri_user_data` : enregistrements JSONB associés à `auth.uid()`, afin de préserver les structures de lignes existantes lors de la synchronisation.
 - `public.nutri_admins` : liste d'autorisation administrateur, modifiable uniquement depuis un canal de confiance côté Supabase.
 
-Les politiques RLS isolent les données de chaque compte. La liste blanche des collections synchronisables exclut volontairement les sauvegardes locales de sécurité. Le contenu nutritionnel ne sera pas exposé à l'espace d'administration par défaut.
+Les politiques RLS isolent les données de chaque compte. La clé publishable est destinée au client. Une clé `sb_secret_` ou `service_role` ne doit jamais se trouver dans le frontend, le dépôt ou une variable `VITE_*`.
 
-## Mise en service à compléter
+La synchronisation est périodique et fondée sur les horodatages des enregistrements ; ce n'est pas un flux temps réel par WebSocket. Les écritures locales sont prioritaires en cas d'absence de réseau. Les conflits simultanés sur le même enregistrement doivent encore faire l'objet de tests multi-appareils.
 
-1. Créer un projet Supabase.
-2. Exécuter le SQL de la migration dans le SQL Editor Supabase.
-3. Dans Authentication > URL Configuration, définir le Site URL sur `https://count-low.github.io/Nutri/` et ajouter cette URL aux Redirect URLs.
-4. Activer la confirmation d'adresse e-mail.
-5. Configurer un SMTP personnalisé avant d'ouvrir l'inscription au public. Le service e-mail intégré à Supabase est prévu pour les essais et limité en débit.
-6. Récupérer le Project URL et la Publishable key. Définir `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` pour la compilation. La clé publishable est destinée au client ; une clé secrète/service-role ne doit jamais être dans le frontend, le dépôt ou les variables `VITE_*`.
-7. Après création du premier compte administrateur, ajouter son UUID à `public.nutri_admins` depuis le SQL Editor. Ne jamais permettre à un client d'écrire dans cette table.
+## Configuration Supabase effectuée
 
-## Migration des données locales
+1. Projet Supabase : `hvrfbyxslwyvtjxfibvw`.
+2. Migration SQL exécutée dans le SQL Editor.
+3. Site URL et Redirect URL : `https://count-low.github.io/Nutri/`.
+4. Fournisseur Email activé.
+5. Confirmation des adresses e-mail activée.
+6. Variables GitHub Actions `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` renseignées dans Repository variables.
 
-La synchronisation n'est pas activée par cette migration seule. Avant de basculer l'application :
-- exporter une sauvegarde JSON de chaque profil local ;
-- implémenter l'import vers le compte authentifié avec vérification des doublons ;
-- tester la restauration, les conflits multi-appareils et l'isolation RLS avec deux comptes distincts ;
-- conserver le stockage local jusqu'à confirmation que les données du cloud sont complètes.
+## À compléter avant une ouverture publique
 
-Ne pas supprimer les bases IndexedDB historiques lors de la migration.
+1. Configurer un SMTP personnalisé dans Supabase. Le service e-mail de test intégré est limité et n'est pas adapté à des inscriptions publiques à grande échelle.
+2. Tester en pratique deux comptes distincts et plusieurs appareils : inscription, confirmation, connexion, création d'un aliment, ajout au journal, synchronisation dans les deux sens, fonctionnement hors ligne et reprise réseau.
+3. Tester la confidentialité RLS en vérifiant qu'un compte ne peut jamais lire les données d'un autre.
+4. Mettre en place les fonctions serveur sécurisées et l'interface administrateur. La table `nutri_admins` seule ne constitue pas un espace administrateur fonctionnel.
+5. Ajouter la modification du pseudonyme depuis l'interface.
+6. Définir une procédure de sauvegarde et de restauration des données cloud.
+
+## Données locales de test
+
+Les anciens profils locaux IndexedDB ne sont ni importés ni supprimés. Le mode compte utilise une base locale séparée nommée à partir de l'UUID Supabase. Aucune migration automatique des données de test n'est lancée.
