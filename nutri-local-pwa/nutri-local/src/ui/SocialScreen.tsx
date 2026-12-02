@@ -174,7 +174,7 @@ export function SocialScreen({ profileName }: { profileName: string }) {
   const sendInvitation = () => void withBusy(async () => {
     if (!supabase) throw new Error('Service indisponible.');
     const code = inviteCode.trim().toUpperCase();
-    if (!/^[A-F0-9]{8}$/.test(code)) throw new Error('Le code doit contenir 8 caractères.');
+    if (!/^[A-F0-9]{12}$/.test(code)) throw new Error('Le code doit contenir 8 caractères.');
     const { error: requestError } = await supabase.rpc('send_nutri_friend_request', { p_friend_code: code });
     if (requestError) throw requestError;
     setInviteCode('');
@@ -336,7 +336,7 @@ export function SocialScreen({ profileName }: { profileName: string }) {
       {profile && <div className="social-code-row"><strong>{profile.friend_code}</strong><button type="button" className="secondary-button compact" onClick={()=>void copyCode()}>Copier le code</button></div>}
       <div className="social-invite-form">
         <label htmlFor="social-invite-code">Ajouter un ami avec son code</label>
-        <div><input id="social-invite-code" value={inviteCode} onChange={(event)=>setInviteCode(event.target.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0,8))} placeholder="Ex. A1B2C3D4" maxLength={8}/><button type="button" className="primary-button" disabled={busy || inviteCode.length!==8} onClick={sendInvitation}>Inviter</button></div>
+        <div><input id="social-invite-code" value={inviteCode} onChange={(event)=>setInviteCode(event.target.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0,12))} placeholder="Ex. A1B2C3D4E5F6" maxLength={12}/><button type="button" className="primary-button" disabled={busy || inviteCode.length!==12} onClick={sendInvitation}>Inviter</button></div>
       </div>
     </section>
 
