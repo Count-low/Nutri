@@ -289,7 +289,7 @@ export function SocialScreen({ profileName }: { profileName: string }) {
   };
 
   const reportPost = (post: SocialPost) => {
-    if (!window.confirm('Signaler cette publication à la modération ?')) return;
+    if (!window.confirm('Signaler cette publication ?')) return;
     void withBusy(async () => {
       if (!supabase || !profile) throw new Error('Service indisponible.');
       const { data: authData, error: authError } = await supabase.auth.getUser();
