@@ -166,7 +166,7 @@ button{cursor:pointer}
 
 
 /* Profils locaux et verrouillage par PIN */
-.profile-gate{width:min(100% - 28px,620px);min-height:100vh;margin:0 auto;padding:calc(env(safe-area-inset-top) + 52px) 0 calc(env(safe-area-inset-bottom) + 40px);display:flex;flex-direction:column;align-items:center}
+.profile-gate{width:min(calc(100% - 28px),620px);min-height:100vh;margin:0 auto;padding:calc(env(safe-area-inset-top) + 52px) 0 calc(env(safe-area-inset-bottom) + 40px);display:flex;flex-direction:column;align-items:center}
 .profile-brand-mark{width:58px;height:58px;border-radius:19px;display:grid;place-items:center;background:linear-gradient(145deg,#2c614b,#15382b);border:1px solid #47745f;color:#c7f5de;font-weight:900;font-size:30px;box-shadow:0 10px 30px #0005}
 .profile-eyebrow{font-size:9px;letter-spacing:.17em;font-weight:800;color:#8e9b9d;margin:15px 0 34px;text-align:center}
 .profile-heading{text-align:center;margin-bottom:20px}
