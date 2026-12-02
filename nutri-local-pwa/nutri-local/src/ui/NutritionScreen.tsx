@@ -262,13 +262,35 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
       </section>
     </>}
     {tab==='recipes'&&<>
-      <div className="page-heading"><h1>Constructeur de recettes</h1><p>Ajoute chaque ingrédient et sa quantité. Les valeurs sont calculées automatiquement pour 100 g de recette.</p></div>
-      <section className="panel"><label>Nom de la recette<input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder="Ex. Poulet, riz et légumes"/></label>
-        {recipeLines.map((line,i)=><div className="recipe-line" key={i}><label>Ingrédient<select value={line.foodId} onChange={e=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,foodId:e.target.value}:l))}><option value="">Choisir un ingrédient…</option>{activeFoods.map(food=><option key={food.id} value={food.id}>{food.name}</option>)}</select></label><label>Quantité (g)<input type="number" min="1" value={line.grams} onChange={e=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,grams:e.target.value}:l))}/></label><button className="delete-button" onClick={()=>setRecipeLines(lines=>lines.filter((_,j)=>j!==i))} disabled={recipeLines.length===1}>×</button></div>)}
-        <button className="secondary-button wide" onClick={()=>setRecipeLines([...recipeLines,{foodId:'',grams:'100'}])}>+ Ajouter un ingrédient</button>
-        <div className="recipe-preview"><div className="preview-title">Valeurs nutritionnelles calculées</div><div className="preview-weight">Poids total : {f(recipeWeight)} g</div>{recipePreview&&<MacroLine n={recipePreview} compact/>}</div>
+      <div className="page-heading"><h1>Mes recettes</h1><p>Compose tes recettes ingrédient par ingrédient. Elles sont enregistrées séparément de ta bibliothèque d’ingrédients et pourront être ajoutées au journal comme un aliment.</p></div>
+      <section className="panel">
+        <h2>Créer une recette</h2>
+        <label>Nom de la recette<input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder="Ex. Poulet, riz et légumes"/></label>
+        {recipeLines.map((line,i)=><div className="recipe-line" key={i}>
+          <label>Ingrédient
+            <FoodAutocomplete foods={activeFoods} selectedId={line.foodId}
+              onSelect={food=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,foodId:food?.id??''}:l))}
+              placeholder="Saisis 3 caractères ou plus…" />
+          </label>
+          <label>Quantité (g)<input type="number" min="1" value={line.grams} onChange={e=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,grams:e.target.value}:l))}/></label>
+          <button type="button" className="delete-button" aria-label="Retirer cet ingrédient" onClick={()=>setRecipeLines(lines=>lines.filter((_,j)=>j!==i))} disabled={recipeLines.length===1}>×</button>
+        </div>)}
+        <button type="button" className="secondary-button wide" onClick={()=>setRecipeLines([...recipeLines,{foodId:'',grams:'100'}])}>+ Ajouter un ingrédient</button>
+        <div className="recipe-preview"><div className="preview-title">Valeurs nutritionnelles calculées pour 100 g</div><div className="preview-weight">Poids total de la recette : {f(recipeWeight)} g</div>{recipePreview&&<MacroLine n={recipePreview} compact/>}</div>
         <button className="primary-button wide" disabled={busy||activeFoods.length===0} onClick={submitRecipe}>Enregistrer la recette</button>
-        {activeFoods.length===0&&<p className="hint">Crée d’abord tes ingrédients dans l’onglet « Aliments ».</p>}
+        {activeFoods.length===0&&<p className="hint">Ajoute d’abord des ingrédients depuis l’onglet « Aliments ».</p>}
+      </section>
+
+      <section className="panel">
+        <div className="database-heading"><div><h2>Ma bibliothèque de recettes</h2><p className="hint">{savedRecipes.length} recette(s) sauvegardée(s) sur cet appareil</p></div></div>
+        <input type="search" value={recipeSearch} onChange={e=>setRecipeSearch(e.target.value)} placeholder="Rechercher une recette…" />
+        {filteredRecipes.length===0?<p className="empty-state">{savedRecipes.length?'Aucune recette correspondante.':'Tes recettes créées apparaîtront ici.'}</p>:<div className="food-list">
+          {filteredRecipes.map(recipe=><div className="food-row" key={recipe.id}>
+            <div><b>{recipe.name}</b><small>Recette personnelle · {f(recipe.kcal_100)} kcal / 100 g · poids initial {f(recipe.total_weight_g??null)} g</small><small>{recipe.ingredients?.length??0} ingrédient(s) · P {f(recipe.protein_100,1)} g · G {f(recipe.carbs_100,1)} g · L {f(recipe.fat_100,1)} g</small></div>
+            <button type="button" className="delete-button" title="Supprimer de ma bibliothèque" aria-label={'Supprimer '+recipe.name} onClick={()=>removeFood(recipe)}>×</button>
+          </div>)}
+        </div>}
+        <p className="source-note">Les 10 dernières recettes sont affichées, ou les 10 premiers résultats après recherche. Supprimer une recette ne retire pas les portions déjà inscrites dans ton journal.</p>
       </section>
     </>}
     {tab==='stats'&&<>
