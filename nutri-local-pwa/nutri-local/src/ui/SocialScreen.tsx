@@ -174,7 +174,7 @@ export function SocialScreen({ profileName }: { profileName: string }) {
   const sendInvitation = () => void withBusy(async () => {
     if (!supabase) throw new Error('Service indisponible.');
     const code = inviteCode.trim().toUpperCase();
-    if (!/^[A-F0-9]{12}$/.test(code)) throw new Error('Le code doit contenir 8 caractères.');
+    if (!/^[A-F0-9]{12}$/.test(code)) throw new Error('Le code doit contenir 12 caractères.');
     const { error: requestError } = await supabase.rpc('send_nutri_friend_request', { p_friend_code: code });
     if (requestError) throw requestError;
     setInviteCode('');
