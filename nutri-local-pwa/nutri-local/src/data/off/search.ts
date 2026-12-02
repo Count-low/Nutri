@@ -83,8 +83,8 @@ export function normalizeBarcodeInput(input: string): string {
   let value = input.trim();
   // Some readers prepend GS1 symbology identifiers such as ]E0 or ]C1.
   value = value.replace(/^\\](?:E0|C1|d2|Q3)/i, '');
-  value = value.replace(/[\\s-]/g, '');
-  return /^\\d{8,14}$/.test(value) ? value : '';
+  value = value.replace(/[\s-]/g, '');
+  return /^\d{8,14}$/.test(value) ? value : '';
 }
 
 /** Retrieve one food by its EAN/UPC barcode using the official Open Food Facts product API. */
