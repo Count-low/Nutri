@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Runtime } from '../runtime.ts';
+import { DataScreen } from './DataScreen.tsx';
+import {
+  addCategory, addFoodLog, deleteLogEntry, goalsForDate, listCategories, listFoods, listLogForDate,
+  nutritionFor, recipeNutrition, saveIngredient, saveRecipe, setGoals, today,
+  type CategoryRow, type FoodRow, type LogRow, type Nutrition, type IngredientSnapshot,
+} from '../domain/journal.ts';
+import { read, req } from '../data/idb/writer.ts';
+
+type Tab = 'journal' | 'foods' | 'recipes' | 'stats' | 'settings';
+type Modal = 'log' | 'category' | null;
+const nowTime = () => new Date().toTimeString().slice(0,5);
+const num = (v: string) => v.trim() === '' ? null : Number(v.replace(',', '.'));
+const f = (v: number | null, digits = 0) => v === null || !Number.isFinite(v) ? '—' : new Intl.NumberFormat('fr-FR',{maximumFractionDigits:digits,minimumFractionDigits:digits}).format(v);
+const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const totals = (items: LogRow[]): Nutrition => {
+  const keys = ['kcal','protein','carbs','fat','fiber'] as const;
+  const out: Nutrition = {kcal:0,protein:0,carbs:0,fat:0,fiber:0};
+  for (const k of keys) {
+    const source = items.map(i => ({
+      kcal:i.snap_kcal_100,protein:i.snap_protein_100,carbs:i.snap_carbs_100,fat:i.snap_fat_100,fiber:i.snap_fiber_100
+    })[k]);
+    out[k] = source.every(x => x !== null) ? items.reduce((a,i) => a + ((i as unknown as Record<string,number|null>)[`snap_${k}_100`] ?? 0) * i.quantity / 100,0) : null;
+  }
+  return out;
+};
+const fromFood = (food: FoodRow): Nutrition => ({kcal:food.kcal_100,protein:food.protein_100,carbs:food.carbs_100,fat:food.fat_100,fiber:food.fiber_100});
+const blankN = () => ({kcal:'',protein:'',carbs:'',fat:'',fiber:''});
+
+function MacroLine({n, compact=false}:{n:Nutrition;compact?:boolean}) {
+  return <div className={compact?'macroline compact':'macroline'}>
+    <span><b>{f(n.kcal)}</b><small>kcal</small></span>
+    <span><b>{f(n.protein,1)} g</b><small>Protéines</small></span>
+    <span><b>{f(n.carbs,1)} g</b><small>Glucides</small></span>
+    <span><b>{f(n.fat,1)} g</b><small>Lipides</small></span>
+  </div>;
+}
+
+export function NutritionScreen({rt}:{rt:Runtime}) {
+  const [tab,setTab]=useState<Tab>('journal');
+  const [date,setDate]=useState(today());
+  const [foods,setFoods]=useState<FoodRow[]>([]);
+  const [categories,setCategories]=useState<CategoryRow[]>([]);
+  const [entries,setEntries]=useState<LogRow[]>([]);
+  const [goal,setGoal]=useState<Awaited<ReturnType<typeof goalsForDate>>>(null);
+  const [modal,setModal]=useState<Modal>(null);
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [foodSearch,setFoodSearch]=useState('');
+  const [logFood,setLogFood]=useState('');
+  const [logGrams,setLogGrams]=useState('100');
+  const [logCategory,setLogCategory]=useState('cat_lunch');
+  const [logTime,setLogTime]=useState(nowTime());
+  const [categoryName,setCategoryName]=useState('');
+  const [newFoodName,setNewFoodName]=useState('');
+  const [newFoodN,setNewFoodN]=useState(blankN());
+  const [recipeName,setRecipeName]=useState('');
+  const [recipeLines,setRecipeLines]=useState<Array<{foodId:string;grams:string}>>([{foodId:'',grams:'100'}]);
+  const [goalCalories,setGoalCalories]=useState('');
+  const [goalProtein,setGoalProtein]=useState('');
+  const [goalCarbs,setGoalCarbs]=useState('');
+  const [goalFat,setGoalFat]=useState('');
+  const [history,setHistory]=useState<Array<{date:string; n:Nutrition; count:number}>>([]);
+
+  const refresh = useCallback(async () => {
+    const [fs,cs,es,g] = await Promise.all([listFoods(rt.db),listCategories(rt.db),listLogForDate(rt.db,date),goalsForDate(rt.db,date)]);
+    setFoods(fs); setCategories(cs); setEntries(es); setGoal(g);
+    setLogCategory(cs.some(c=>c.id===logCategory)?logCategory:(cs[0]?.id ?? ''));
+    setGoalCalories(g?.calories_kcal == null ? '' : String(g.calories_kcal));
+    setGoalProtein(g?.protein_g == null ? '' : String(g.protein_g));
+    setGoalCarbs(g?.carbs_g == null ? '' : String(g.carbs_g));
+    setGoalFat(g?.fat_g == null ? '' : String(g.fat_g));
+    const all = await read(rt.db,['food_log_entries'],async tx => await req(tx.objectStore('food_log_entries').getAll()) as LogRow[]);
+    const rows: Array<{date:string;n:Nutrition;count:number}> = [];
+    for(let i=6;i>=0;i--){
+      const d=new Date(`${date}T12:00:00`); d.setDate(d.getDate()-i);
+      const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const day=all.filter(x=>x.log_date===key&&!x.deleted_at);
+      if(day.length) rows.push({date:key,n:totals(day),count:day.length});
+    }
+    setHistory(rows);
+  },[rt.db,date]);
+
+  useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:String(e)));},[refresh]);
+
+  const daily=useMemo(()=>totals(entries),[entries]);
+  const activeFoods=useMemo(()=>foods.filter(x=>x.kind==='ingredient'),[foods]);
+  const filtered=useMemo(()=>foods.filter(x=>x.name.toLocaleLowerCase('fr').includes(foodSearch.toLocaleLowerCase('fr'))),[foods,foodSearch]);
+  const selectedFood=foods.find(x=>x.id===logFood) ?? null;
+  const selectedN=selectedFood ? nutritionFor(fromFood(selectedFood),Number(logGrams)||0) : null;
+
+  const run = async (fn:()=>Promise<unknown>) => {
+    setBusy(true); setError('');
+    try { await fn(); await refresh(); }
+    catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  };
+  const submitLog = () => {
+    if(!selectedFood){setError('Choisis un aliment ou une recette.');return;}
+    if(!logCategory){setError('Aucune catégorie de repas disponible.');return;}
+    void run(async()=>{await addFoodLog(rt.writer,selectedFood,logCategory,date,logTime,Number(logGrams));setModal(null);setLogGrams('100');});
+  };
+  const submitFood = () => {
+    const nutrition: Nutrition={kcal:num(newFoodN.kcal),protein:num(newFoodN.protein),carbs:num(newFoodN.carbs),fat:num(newFoodN.fat),fiber:num(newFoodN.fiber)};
+    if(['kcal','protein','carbs','fat'].some(k=>newFoodN[k as keyof typeof newFoodN].trim()==='')){setError('Renseigne les kcal, protéines, glucides et lipides pour 100 g.');return;}
+    void run(async()=>{await saveIngredient(rt.writer,{name:newFoodName,basis:'g',nutrition});setNewFoodName('');setNewFoodN(blankN());});
+  };
+  const recipeSnapshots = (): IngredientSnapshot[] => recipeLines.map(line=>{
+    const food=foods.find(x=>x.id===line.foodId);
+    if(!food) throw new Error('Choisis un aliment pour chaque ligne de la recette.');
+    const grams=Number(line.grams);
+    if(!Number.isFinite(grams)||grams<=0) throw new Error('Chaque ingrédient doit avoir une quantité positive.');
+    return {foodId:food.id,name:food.name,quantity_g:grams,nutrition:fromFood(food)};
+  });
+  const previewIngredients = useMemo(()=>recipeLines.flatMap(line=>{
+    const food=foods.find(x=>x.id===line.foodId); const grams=Number(line.grams);
+    return food&&grams>0?[{foodId:food.id,name:food.name,quantity_g:grams,nutrition:fromFood(food)}]:[];
+  }),[recipeLines,foods]);
+  const recipeWeight=previewIngredients.reduce((a,x)=>a+x.quantity_g,0);
+  const recipePreview=recipeWeight?recipeNutrition(previewIngredients,recipeWeight):null;
+  const submitRecipe=()=>{try{const ingredients=recipeSnapshots();void run(async()=>{await saveRecipe(rt.writer,recipeName,ingredients);setRecipeName('');setRecipeLines([{foodId:'',grams:'100'}]);setTab('foods');});}catch(e){setError(e instanceof Error?e.message:String(e));}};
+  const saveCategory=()=>void run(async()=>{const row=await addCategory(rt.writer,categoryName);setCategoryName('');setLogCategory(row.id);setModal(null);});
+  const saveGoal=()=>void run(async()=>{await setGoals(rt.writer,date,{calories:Number(goalCalories),kcal:null,protein:num(goalProtein),carbs:num(goalCarbs),fat:num(goalFat),fiber:null});});
+
+  const shiftDate=(delta:number)=>{const d=new Date(`${date}T12:00:00`);d.setDate(d.getDate()+delta);setDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);};
+  const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
+
+  if(tab==='settings') return <div className="nutrition-shell"><div className="appbar"><button className="back-button" onClick={()=>setTab('journal')}>← Journal</button><b>Réglages et sauvegarde</b></div><DataScreen rt={rt}/></div>;
+
+  return <div className="nutrition-shell">
+    <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel personnel</div></div><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages">⚙</button></header>
+    {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
+    {tab==='journal'&&<>
+      <section className="datebar"><button onClick={()=>shiftDate(-1)} aria-label="Jour précédent">‹</button><div><b>{dayLabel(date)}</b><small>{date===today()?'Aujourd’hui':'Historique'}</small></div><button onClick={()=>shiftDate(1)} aria-label="Jour suivant">›</button><input aria-label="Choisir une date" type="date" value={date} onChange={e=>setDate(e.target.value)}/></section>
+      <section className="hero-card"><div className="hero-head"><div><small>ÉNERGIE CONSOMMÉE</small><div className="energy"><b>{f(daily.kcal)}</b><span>kcal</span></div></div><div className="goal-chip">{goal?.calories_kcal? `Objectif ${f(goal.calories_kcal)} kcal`:'Objectif non défini'}</div></div>
+        {progress!==null&&<div className="progress-track"><div style={{width:`${progress}%`}}/></div>}
+        <MacroLine n={daily}/>
+        {goal?.calories_kcal&&<p className="remaining">{(goal.calories_kcal-(daily.kcal??0))>=0? `Il reste ${f(goal.calories_kcal-(daily.kcal??0))} kcal`:`${f((daily.kcal??0)-goal.calories_kcal)} kcal au-dessus de l’objectif`}</p>}
+      </section>
+      <div className="section-title"><div><h2>Mes repas</h2><p>{entries.length} élément{entries.length>1?'s':''} enregistré{entries.length>1?'s':''}</p></div><button className="primary-button" onClick={()=>{setLogFood(foods[0]?.id??'');setLogTime(nowTime());setModal('log');}}>+ Ajouter</button></div>
+      {categories.map(cat=>{
+        const group=entries.filter(e=>e.category_id===cat.id);
+        const g=totals(group);
+        return <section className="meal-card" key={cat.id}><div className="meal-head"><div><b>{cat.name}</b><small>{group.length? `${group.length} aliment(s)`:'Aucun aliment'}</small></div><b>{group.length?`${f(g.kcal)} kcal`:'—'}</b></div>
+          {group.map(entry=><div className="entry-row" key={entry.id}><div className="entry-time">{entry.eaten_at||'--:--'}</div><div className="entry-info"><b>{entry.snap_name}</b><small>{f(entry.quantity,0)} g · {f(entry.snap_kcal_100===null?null:entry.snap_kcal_100*entry.quantity/100)} kcal</small></div><button className="delete-button" title="Retirer du journal" onClick={()=>void run(()=>deleteLogEntry(rt.writer,entry))}>×</button></div>)}
+          <div className="meal-foot"><span>P {f(g.protein,1)} g</span><span>G {f(g.carbs,1)} g</span><span>L {f(g.fat,1)} g</span></div>
+        </section>;
+      })}
+      <button className="text-button" onClick={()=>setModal('category')}>+ Créer une catégorie de repas</button>
+    </>}
+    {tab==='foods'&&<>
+      <div className="page-heading"><h1>Mes aliments</h1><p>Crée tes ingrédients avec les valeurs nutritionnelles pour 100 g. Les recettes s’affichent également ici.</p></div>
+      <section className="panel"><h2>Créer un ingrédient</h2><label>Nom de l’aliment<input value={newFoodName} onChange={e=>setNewFoodName(e.target.value)} placeholder="Ex. Riz basmati cru"/></label><div className="nutrient-grid">
+        <label>Énergie (kcal)<input type="number" min="0" step="0.1" value={newFoodN.kcal} onChange={e=>setNewFoodN({...newFoodN,kcal:e.target.value})} placeholder="360"/></label>
+        <label>Protéines (g)<input type="number" min="0" step="0.1" value={newFoodN.protein} onChange={e=>setNewFoodN({...newFoodN,protein:e.target.value})} placeholder="7"/></label>
+        <label>Glucides (g)<input type="number" min="0" step="0.1" value={newFoodN.carbs} onChange={e=>setNewFoodN({...newFoodN,carbs:e.target.value})} placeholder="78"/></label>
+        <label>Lipides (g)<input type="number" min="0" step="0.1" value={newFoodN.fat} onChange={e=>setNewFoodN({...newFoodN,fat:e.target.value})} placeholder="1.5"/></label>
+        <label>Fibres (g) · facultatif<input type="number" min="0" step="0.1" value={newFoodN.fiber} onChange={e=>setNewFoodN({...newFoodN,fiber:e.target.value})} placeholder="—"/></label>
+      </div><button className="primary-button wide" disabled={busy} onClick={submitFood}>Enregistrer l’ingrédient</button></section>
+      <div className="searchbox"><input value={foodSearch} onChange={e=>setFoodSearch(e.target.value)} placeholder="Rechercher dans mes aliments et recettes"/></div>
+      <div className="food-list">{filtered.map(food=><div className="food-row" key={food.id}><div><b>{food.name}</b><small>{food.kind==='recipe'?'Recette personnelle':'Ingrédient'} · pour 100 g</small></div><div className="food-energy">{f(food.kcal_100)} <small>kcal</small></div></div>)}{filtered.length===0&&<p className="empty-state">Aucun résultat dans tes aliments enregistrés.</p>}</div>
+    </>}
+    {tab==='recipes'&&<>
+      <div className="page-heading"><h1>Constructeur de recettes</h1><p>Ajoute chaque ingrédient et sa quantité. Les valeurs sont calculées automatiquement pour 100 g de recette.</p></div>
+      <section className="panel"><label>Nom de la recette<input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder="Ex. Poulet, riz et légumes"/></label>
+        {recipeLines.map((line,i)=><div className="recipe-line" key={i}><label>Ingrédient<select value={line.foodId} onChange={e=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,foodId:e.target.value}:l))}><option value="">Choisir un ingrédient…</option>{activeFoods.map(food=><option key={food.id} value={food.id}>{food.name}</option>)}</select></label><label>Quantité (g)<input type="number" min="1" value={line.grams} onChange={e=>setRecipeLines(lines=>lines.map((l,j)=>j===i?{...l,grams:e.target.value}:l))}/></label><button className="delete-button" onClick={()=>setRecipeLines(lines=>lines.filter((_,j)=>j!==i))} disabled={recipeLines.length===1}>×</button></div>)}
+        <button className="secondary-button wide" onClick={()=>setRecipeLines([...recipeLines,{foodId:'',grams:'100'}])}>+ Ajouter un ingrédient</button>
+        <div className="recipe-preview"><div className="preview-title">Valeurs nutritionnelles calculées</div><div className="preview-weight">Poids total : {f(recipeWeight)} g</div>{recipePreview&&<MacroLine n={recipePreview} compact/>}</div>
+        <button className="primary-button wide" disabled={busy||activeFoods.length===0} onClick={submitRecipe}>Enregistrer la recette</button>
+        {activeFoods.length===0&&<p className="hint">Crée d’abord tes ingrédients dans l’onglet « Aliments ».</p>}
+      </section>
+    </>}
+    {tab==='stats'&&<>
+      <div className="page-heading"><h1>Statistiques</h1><p>Récapitulatif des journées renseignées. Les jours sans saisie ne sont pas inclus dans la moyenne.</p></div>
+      <section className="panel"><h2>Objectifs quotidiens</h2><label>Calories (kcal)<input type="number" min="0" value={goalCalories} onChange={e=>setGoalCalories(e.target.value)} placeholder="Ex. 2200"/></label><div className="nutrient-grid">
+        <label>Protéines (g)<input type="number" min="0" value={goalProtein} onChange={e=>setGoalProtein(e.target.value)} placeholder="150"/></label>
+        <label>Glucides (g)<input type="number" min="0" value={goalCarbs} onChange={e=>setGoalCarbs(e.target.value)} placeholder="250"/></label>
+        <label>Lipides (g)<input type="number" min="0" value={goalFat} onChange={e=>setGoalFat(e.target.value)} placeholder="70"/></label>
+      </div><button className="primary-button wide" disabled={busy||!goalCalories} onClick={saveGoal}>Enregistrer les objectifs à partir de cette date</button><p className="hint">Les objectifs sont datés : modifier un objectif aujourd’hui ne change pas les journées précédentes.</p></section>
+      <section className="panel"><h2>Historique des 7 derniers jours</h2>{history.length===0?<p className="empty-state">Aucune journée enregistrée sur cette période.</p>:<div className="history-table"><div className="history-header"><span>Jour</span><span>Calories</span><span>Prot.</span><span>Gluc.</span><span>Lip.</span></div>{history.map(row=><button className="history-row" key={row.date} onClick={()=>{setDate(row.date);setTab('journal');}}><span>{new Date(`${row.date}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'})}</span><b>{f(row.n.kcal)}</b><span>{f(row.n.protein,0)}</span><span>{f(row.n.carbs,0)}</span><span>{f(row.n.fat,0)}</span></button>)}</div>}</section>
+    </>}
+    <nav className="bottom-nav">
+      {([['journal','Journal','⌂'],['foods','Aliments','◉'],['recipes','Recettes','＋'],['stats','Stats','▥'],['settings','Données','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
+    </nav>
+    {modal==='log'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Ajouter au journal</h2><button onClick={()=>setModal(null)}>×</button></div>
+      <label>Aliment ou recette<select value={logFood} onChange={e=>setLogFood(e.target.value)}><option value="">Choisir…</option>{foods.map(food=><option key={food.id} value={food.id}>{food.name}{food.kind==='recipe'?' · recette':''}</option>)}</select></label>
+      <div className="form-two"><label>Quantité (g)<input type="number" min="1" value={logGrams} onChange={e=>setLogGrams(e.target.value)}/></label><label>Heure du repas<input type="time" value={logTime} onChange={e=>setLogTime(e.target.value)}/></label></div>
+      <label>Repas<select value={logCategory} onChange={e=>setLogCategory(e.target.value)}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      {selectedFood&&selectedN&&<div className="recipe-preview"><div className="preview-title">Apport pour {f(Number(logGrams)||0)} g</div><MacroLine n={selectedN} compact/></div>}
+      {foods.length===0&&<p className="hint">Aucun aliment enregistré. Crée d’abord un ingrédient ou une recette.</p>}
+      <button className="primary-button wide" disabled={busy||!selectedFood||!logCategory} onClick={submitLog}>Ajouter à {dayLabel(date)}</button>
+    </div></div>}
+    {modal==='category'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Nouvelle catégorie</h2><button onClick={()=>setModal(null)}>×</button></div><label>Nom de la catégorie<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Ex. Avant le sport"/></label><button className="primary-button wide" disabled={busy} onClick={saveCategory}>Créer la catégorie</button></div></div>}
+  </div>;
+}
