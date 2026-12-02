@@ -291,9 +291,9 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
       <span>Caméra arrière recommandée · EAN-13, EAN-8 et UPC</span>
     </div>
 
-    {(scanning || starting) && <div
+    <div
       className="barcode-camera-stage"
-      style={{ aspectRatio: videoAspectRatio }}
+      style={{ aspectRatio: videoAspectRatio, display: scanning || starting ? 'block' : 'none' }}
       onPointerDown={focusAtPoint}
       aria-label="Aperçu de la caméra. Touchez l’image pour tenter une mise au point."
     >
@@ -333,7 +333,7 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
         <span>Code détecté · validation…</span>
       </div>}
       <canvas ref={canvasRef} className="barcode-decode-canvas" aria-hidden="true" />
-    </div>}
+    </div>
 
     <div className="scanner-manual-row">
       <label htmlFor="manual-barcode">Ou saisir le numéro du code-barres</label>
