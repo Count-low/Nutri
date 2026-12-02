@@ -1,0 +1,10 @@
+node_modules
+dist
+dev-dist
+.DS_Store
+*.log
+nutri-local-sauvegarde-*.json
+nutri-local-securite-*.json
+*.sqlite
+*.db
+.env*
