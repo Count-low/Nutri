@@ -58,13 +58,13 @@ export async function searchOpenFoodFacts(query:string):Promise<OffProduct[]>{
   let firstError:unknown=null;
   try{
     const data=await requestJson('https://search.openfoodfacts.org/search?'+modern.toString());
-    const products=extractProducts(data).map(mapProduct).filter((p):p is OffProduct=>p!==null).slice(0,10);
+    const products=extractProducts(data).map(hit=>mapProduct(hit)).filter((p):p is OffProduct=>p!==null).slice(0,10);
     if(products.length){cache.set(key,products);return products;}
     firstError=new Error('Le moteur récent n’a renvoyé aucun produit exploitable.');
   }catch(error){firstError=error;}
   try{
     const data=await requestJson('https://world.openfoodfacts.org/cgi/search.pl?'+legacy.toString());
-    const products=extractProducts(data).map(mapProduct).filter((p):p is OffProduct=>p!==null).slice(0,10);
+    const products=extractProducts(data).map(hit=>mapProduct(hit)).filter((p):p is OffProduct=>p!==null).slice(0,10);
     if(products.length){cache.set(key,products);return products;}
     if(!firstError) firstError=new Error('Aucun produit correspondant avec des valeurs nutritionnelles complètes.');
     throw firstError;
