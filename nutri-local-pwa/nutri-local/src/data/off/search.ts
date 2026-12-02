@@ -82,7 +82,7 @@ export async function searchOpenFoodFacts(query:string):Promise<OffProduct[]>{
 export function normalizeBarcodeInput(input: string): string {
   let value = input.trim();
   // Some readers prepend GS1 symbology identifiers such as ]E0 or ]C1.
-  value = value.replace(/^\\](?:E0|C1|d2|Q3)/i, '');
+  if (value.startsWith(']E0') || value.startsWith(']C1') || value.startsWith(']d2') || value.startsWith(']Q3')) value = value.slice(3);
   value = value.replace(/[\s-]/g, '');
   return /^\d{8,14}$/.test(value) ? value : '';
 }
