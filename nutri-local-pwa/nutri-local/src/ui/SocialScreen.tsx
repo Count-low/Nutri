@@ -54,7 +54,7 @@ const errorText = (error: unknown) =>
 const dateLabel = (value: string) =>
   new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
-export function SocialScreen({ profileName }: { profileName: string }) {
+export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal=null, onDraftConsumed }: { profileName: string; settingsOnly?: boolean; draftFromJournal?: {content:string;type:'meal'}|null; onDraftConsumed?:()=>void }) {
   const [profile, setProfile] = useState<SocialProfile | null>(null);
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [incoming, setIncoming] = useState<IncomingRequest[]>([]);
@@ -69,6 +69,8 @@ export function SocialScreen({ profileName }: { profileName: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showFriends, setShowFriends] = useState(true);
+  const [composeOpen,setComposeOpen]=useState(false);
+  useEffect(()=>{if(draftFromJournal){setPostText(draftFromJournal.content);setPostType(draftFromJournal.type);setComposeOpen(true);onDraftConsumed?.();}},[draftFromJournal,onDraftConsumed]);
 
   const refresh = useCallback(async () => {
     if (!supabase) {
@@ -328,6 +330,7 @@ export function SocialScreen({ profileName }: { profileName: string }) {
     {error && <div className="app-error social-message" role="alert">{error}</div>}
     {notice && <div className="social-notice" role="status">{notice}</div>}
 
+    {!settingsOnly && <>
     <section className="social-invite-card">
       <div className="social-card-heading">
         <div><h2>Ton code ami</h2><p>Partage ce code avec les personnes que tu souhaites inviter.</p></div>
@@ -364,6 +367,8 @@ export function SocialScreen({ profileName }: { profileName: string }) {
       </div>}
     </section>
 
+    </>}
+    {!settingsOnly && <>
     <section className="social-compose-card">
       <div className="social-card-heading"><div><h2>Partager quelque chose</h2><p>La publication sera visible uniquement par tes amis.</p></div><span className="social-symbol">＋</span></div>
       <label htmlFor="social-post-type">Type de publication</label>
@@ -409,5 +414,15 @@ export function SocialScreen({ profileName }: { profileName: string }) {
           </div>
         </article>)}
       </div>}
+    </>}
+    {!settingsOnly && <button type="button" className="social-floating-compose" onClick={()=>setComposeOpen(true)} aria-label="Créer une publication">＋ <span>Publier</span></button>}
+    {composeOpen && !settingsOnly && <div className="social-compose-overlay" onClick={()=>setComposeOpen(false)}><div className="social-compose-dialog" onClick={event=>event.stopPropagation()}><div className="social-dialog-head"><div><strong>Créer une publication</strong><small>Partagée uniquement avec tes amis</small></div><button type="button" onClick={()=>setComposeOpen(false)} aria-label="Fermer">×</button></div>
+      <label htmlFor="social-post-type">Type de publication</label><select id="social-post-type" value={postType} onChange={(event)=>setPostType(event.target.value as PostType)}><option value="note">Publication</option><option value="meal">Repas</option><option value="recipe">Recette</option><option value="daily_prompt">Question du jour</option><option value="milestone">Petite victoire</option></select>
+      <label htmlFor="social-post-text">Ton message</label><textarea id="social-post-text" value={postText} onChange={(event)=>setPostText(event.target.value)} maxLength={1200} placeholder="Qu’as-tu envie de partager avec tes amis ?"/>
+      <div className="social-compose-footer"><label htmlFor="social-photo" className="social-file-label">＋ Ajouter une photo</label><input id="social-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event)=>setSelectedImage(event.target.files?.[0]??null)}/><span>{postText.length}/1200 · photo max. 5 Mo</span></div>
+      {selectedImage && <p className="social-selected-file">Photo sélectionnée : {selectedImage.name}</p>}
+      <button type="button" className="primary-button social-publish-button" disabled={busy || (!postText.trim()&&!selectedImage)} onClick={()=>{void publish();setComposeOpen(false);}}>{busy?'Publication…':'Partager dans le fil'}</button>
+      <p className="social-private-note">Aucune donnée du journal, aucun poids et aucune statistique ne seront publiés automatiquement.</p>
+    </div></div>}
   </section>;
 }
