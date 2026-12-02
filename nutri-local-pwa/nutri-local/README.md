@@ -1,16 +1,34 @@
 # Nutri-Local
 
-Application web progressive de suivi nutritionnel personnel. Chaque profil dispose de sa propre base IndexedDB sur son appareil : aucun compte en ligne, aucune synchronisation et aucune base centrale.
+Application web progressive de suivi nutritionnel personnel. Les comptes sont gérés par Supabase Auth ; le pseudonyme est indépendant de l'adresse e-mail. Les données nutritionnelles sont isolées par compte grâce aux politiques Row Level Security (RLS).
 
-## Profils locaux
+## Comptes et synchronisation
 
-- Création d'un profil par nom et PIN à 6 chiffres.
-- Le premier profil réutilise la base IndexedDB historique `nutrilocal` : les repas et aliments déjà saisis sont conservés.
-- Chaque profil suivant dispose d'une base IndexedDB distincte : journal, objectifs, catégories, ingrédients, recettes et statistiques ne se mélangent pas.
-- PIN vérifié localement avec PBKDF2-HMAC-SHA256, sel aléatoire et 600 000 itérations. Après 5 tentatives incorrectes, verrouillage temporaire de 30 secondes.
-- Le PIN n'est jamais envoyé à GitHub ni stocké en clair.
-- Le PIN est un verrouillage d'accès léger à l'interface : les données IndexedDB ne sont pas chiffrées. Une personne ayant un accès technique au navigateur peut inspecter ou modifier le stockage local.
-- Les profils sont propres à chaque appareil. Il n'y a pas de synchronisation automatique entre téléphones.
+- Création de compte avec adresse e-mail, mot de passe et pseudonyme.
+- Connexion et déconnexion par compte.
+- Confirmation de l'adresse e-mail par lien Supabase.
+- Récupération du mot de passe par e-mail.
+- Une base IndexedDB locale distincte est utilisée pour chaque compte et chaque appareil.
+- Les données personnelles sont enregistrées localement en premier, puis synchronisées vers Supabase lorsqu'une connexion est disponible.
+- Les changements provenant d'un autre appareil sont récupérés à l'ouverture, au retour du réseau, au retour sur l'onglet et périodiquement lorsque l'application reste ouverte.
+- Les données sont synchronisées pour le profil, les mensurations, les objectifs, les catégories de repas, les ingrédients/recettes et le journal alimentaire.
+- Les anciennes bases et profils locaux de test ne sont pas importés ni supprimés par le passage aux comptes en ligne.
+- Une session déjà ouverte peut continuer à utiliser les données locales hors connexion. Un premier accès sur un nouvel appareil nécessite une connexion Internet.
+
+La synchronisation actuelle utilise une résolution des conflits au niveau de chaque enregistrement, fondée sur les horodatages disponibles (la version la plus récente prévaut). Elle n'est pas une synchronisation temps réel par WebSocket. En cas de conflit simultané sur le même enregistrement, il peut être nécessaire de vérifier les valeurs.
+
+## Configuration de développement
+
+Créer un fichier `.env.local` dans ce dossier à partir de `.env.example`, puis renseigner :
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+```
+
+La clé publishable est une clé publique client. Ne jamais placer une clé `sb_secret_` ou `service_role` dans une variable `VITE_*`, le frontend ou le dépôt.
+
+Les paramètres d'authentification et la migration SQL sont documentés dans [docs/COMPTES_EN_LIGNE_SUPABASE.md](../../docs/COMPTES_EN_LIGNE_SUPABASE.md). Pour les inscriptions destinées au public, configure un serveur SMTP personnalisé dans Supabase : le service e-mail de test intégré est limité.
 
 ## Journal et bibliothèque nutritionnelle
 
@@ -23,11 +41,11 @@ Application web progressive de suivi nutritionnel personnel. Chaque profil dispo
 - Constructeur de recettes avec suggestions d'ingrédients dès 3 caractères.
 - Suppression de la bibliothèque par archivage : les repas déjà enregistrés et les recettes conservent leurs instantanés nutritionnels.
 - Calcul des kcal, protéines, glucides, lipides et fibres disponibles pour une portion ou une recette.
-- Enregistrement automatique local, export JSON et restauration avec sauvegarde de sécurité.
+- Enregistrement automatique local, export JSON et restauration avec sauvegarde de sécurité. L'export est une copie indépendante à conserver hors de l'appareil.
 
 ## Statistiques configurables
 
-- Historique complet du profil actif.
+- Historique complet du compte actif.
 - Axe X : jour, semaine ou mois.
 - Période : 7, 30, 90, 180, 365 jours, tout l'historique ou plage personnalisée.
 - Axe Y : sélection multiple des calories, protéines, glucides, lipides et fibres.
@@ -36,28 +54,19 @@ Application web progressive de suivi nutritionnel personnel. Chaque profil dispo
 - Total par période et tableau de détail.
 - Si calories et macronutriments sont affichés ensemble, l'axe gauche est en kcal et l'axe droit en grammes.
 
+## Sécurité et limites à ce stade
+
+- Les mots de passe sont gérés par Supabase Auth et ne sont pas enregistrés dans la table nutritionnelle.
+- Les règles RLS isolent les données de chaque utilisateur dans la base cloud.
+- Le stockage local IndexedDB n'est pas chiffré au repos. Sur un appareil partagé, déconnecte-toi et protège la session du navigateur.
+- La table `nutri_admins` est une liste d'autorisation préparatoire. L'interface administrateur et les fonctions serveur de gestion de comptes (déblocage, changement d'identifiants, suppression) ne sont pas encore développées.
+- Le changement de pseudonyme depuis l'interface n'est pas encore disponible.
+- Les exports JSON et les copies locales ne remplacent pas une stratégie de sauvegarde serveur.
+
 ## Sources nutritionnelles
 
 - **Anses — Table Ciqual 2025** : référentiel embarqué dans l'application, disponible hors connexion. Référence : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, DOI [10.57745/RDMHWY](https://doi.org/10.57745/RDMHWY). Licence Ouverte / Open Licence 2.0. [Source officielle](https://ciqual.anses.fr/cms/fr/node/19).
 - **Open Food Facts** : recherche de produits de marque en ligne. Les données sont collaboratives et peuvent être incomplètes ; vérifier les valeurs sur l'emballage.
-
-## Sauvegardes et limites
-
-Chaque profil doit être sauvegardé séparément. Les exports JSON contiennent les données du profil actif, pas son PIN ni le registre des autres profils. Pour transférer un profil vers un autre appareil : créer le profil localement sur le nouvel appareil, puis restaurer la sauvegarde correspondante. Le PIN doit être défini à nouveau sur ce nouvel appareil.
-
-Les données locales peuvent être perdues lors d'une réinitialisation du navigateur, d'une désinstallation ou de la perte de l'appareil. Conserve régulièrement une sauvegarde à l'extérieur de l'appareil. Sur iPhone, Safari et l'application installée peuvent avoir des stockages distincts.
-
-## Comptes en ligne et synchronisation multi-appareils
-
-Le mode actuellement publié reste local : il n'utilise pas encore Supabase et ne synchronise pas les appareils.
-
-La préparation de l'architecture cloud est suivie dans [docs/COMPTES_EN_LIGNE_SUPABASE.md](../../docs/COMPTES_EN_LIGNE_SUPABASE.md) et dans la migration SQL `supabase/migrations/20261202090000_cloud_accounts.sql`.
-
-Le modèle retenu est une connexion par adresse e-mail et mot de passe, avec pseudonyme indépendant. La migration prépare les tables et les règles RLS, mais elle ne doit pas être considérée comme une authentification ou une synchronisation déjà opérationnelle. Les données IndexedDB existantes doivent être sauvegardées et migrées explicitement avant tout changement de mode de stockage.
-
-## Fonctions restant à développer
-
-Suivi corporel avancé, graphiques longue durée pour le poids et les mesures, scan de codes-barres et affichage détaillé des micronutriments.
 
 ## Développement
 
