@@ -92,7 +92,7 @@ export function BarcodeScanner({ onCode, onError }: BarcodeScannerProps) {
         : <button type="button" className="secondary-button" onClick={stopCamera}>Arrêter le scan</button>}
       <span>Caméra arrière recommandée · EAN-13, EAN-8 et UPC</span>
     </div>
-    {(scanning || starting) && <video ref={videoRef} className="barcode-video" muted playsInline autoPlay aria-label="Aperçu de la caméra pour scanner un code-barres"/>}
+    <video ref={videoRef} className="barcode-video" style={{display: scanning || starting ? 'block' : 'none'}} muted playsInline autoPlay aria-label="Aperçu de la caméra pour scanner un code-barres"/>
     <div className="scanner-manual-row">
       <label htmlFor="manual-barcode">Ou saisir le numéro du code-barres</label>
       <div>
@@ -171,27 +171,29 @@ export function NutritionLabelScanner({ onRead, onError }: NutritionLabelScanner
     setProgress(0);
     setStatus('Chargement du moteur de lecture…');
     onError('');
-    let worker: Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>> | null = null;
     try {
       const { createWorker } = await import('tesseract.js');
-      worker = await createWorker('fra', 1, {
+      const worker = await createWorker('fra', 1, {
         logger: message => {
           if (typeof message.progress === 'number') setProgress(Math.round(message.progress * 100));
           if (message.status) setStatus(message.status === 'recognizing text' ? 'Lecture de l’étiquette…' : 'Préparation de la reconnaissance…');
         },
       });
-      const result = await worker.recognize(file);
-      const parsed = parseNutritionLabel(result.data.text);
-      if ([parsed.kcal, parsed.protein, parsed.carbs, parsed.fat].every(value => value === null)) {
-        throw new Error('Je n’ai pas réussi à lire les principales valeurs. Essaie une photo plus nette, bien cadrée et avec le tableau nutritionnel complet.');
+      try {
+        const result = await worker.recognize(file);
+        const parsed = parseNutritionLabel(result.data.text);
+        if ([parsed.kcal, parsed.protein, parsed.carbs, parsed.fat].every(value => value === null)) {
+          throw new Error('Je n’ai pas réussi à lire les principales valeurs. Essaie une photo plus nette, bien cadrée et avec le tableau nutritionnel complet.');
+        }
+        onRead(parsed);
+        setStatus('Lecture terminée : vérifie les valeurs proposées avant de les enregistrer.');
+      } finally {
+        await worker.terminate();
       }
-      onRead(parsed);
-      setStatus('Lecture terminée : vérifie les valeurs proposées avant de les enregistrer.');
     } catch (error) {
       onError(error instanceof Error ? error.message : 'La lecture de l’étiquette a échoué.');
       setStatus('');
     } finally {
-      await worker?.terminate().catch(() => undefined);
       setBusy(false);
     }
   };
