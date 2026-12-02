@@ -185,7 +185,7 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
         {goal?.calories_kcal&&<p className="remaining">{(goal.calories_kcal-(daily.kcal??0))>=0? `Il reste ${f(goal.calories_kcal-(daily.kcal??0))} kcal`:`${f((daily.kcal??0)-goal.calories_kcal)} kcal au-dessus de l’objectif`}</p>}
       </section>
       <div className="section-title"><div><h2>Mes repas</h2><p>{entries.length} élément{entries.length>1?'s':''} enregistré{entries.length>1?'s':''}</p></div><button className="primary-button" onClick={()=>{setLogFood(foods[0]?.id??'');setLogTime(nowTime());setModal('log');}}>+ Ajouter</button></div>
-      {categories.map(cat=>{
+      {categories.filter(cat=>entries.some(entry=>entry.category_id===cat.id)).map(cat=>{
         const group=entries.filter(e=>e.category_id===cat.id);
         const g=totals(group);
         return <section className="meal-card" key={cat.id}><div className="meal-head"><div><b>{cat.name}</b><small>{group.length? `${group.length} aliment(s)`:'Aucun aliment'}</small></div><b>{group.length?`${f(g.kcal)} kcal`:'—'}</b></div>
@@ -196,16 +196,70 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
       <button className="text-button" onClick={()=>setModal('category')}>+ Créer une catégorie de repas</button>
     </>}
     {tab==='foods'&&<>
-      <div className="page-heading"><h1>Mes aliments</h1><p>Crée tes ingrédients avec les valeurs nutritionnelles pour 100 g. Les recettes s’affichent également ici.</p></div>
-      <section className="panel"><h2>Créer un ingrédient</h2><label>Nom de l’aliment<input value={newFoodName} onChange={e=>setNewFoodName(e.target.value)} placeholder="Ex. Riz basmati cru"/></label><div className="nutrient-grid">
-        <label>Énergie (kcal)<input type="number" min="0" step="0.1" value={newFoodN.kcal} onChange={e=>setNewFoodN({...newFoodN,kcal:e.target.value})} placeholder="360"/></label>
-        <label>Protéines (g)<input type="number" min="0" step="0.1" value={newFoodN.protein} onChange={e=>setNewFoodN({...newFoodN,protein:e.target.value})} placeholder="7"/></label>
-        <label>Glucides (g)<input type="number" min="0" step="0.1" value={newFoodN.carbs} onChange={e=>setNewFoodN({...newFoodN,carbs:e.target.value})} placeholder="78"/></label>
-        <label>Lipides (g)<input type="number" min="0" step="0.1" value={newFoodN.fat} onChange={e=>setNewFoodN({...newFoodN,fat:e.target.value})} placeholder="1.5"/></label>
-        <label>Fibres (g) · facultatif<input type="number" min="0" step="0.1" value={newFoodN.fiber} onChange={e=>setNewFoodN({...newFoodN,fiber:e.target.value})} placeholder="—"/></label>
-      </div><button className="primary-button wide" disabled={busy} onClick={submitFood}>Enregistrer l’ingrédient</button></section>
-      <div className="searchbox"><input value={foodSearch} onChange={e=>setFoodSearch(e.target.value)} placeholder="Rechercher dans mes aliments et recettes"/></div>
-      <div className="food-list">{filtered.map(food=><div className="food-row" key={food.id}><div><b>{food.name}</b><small>{food.kind==='recipe'?'Recette personnelle':'Ingrédient'} · pour 100 g</small></div><div className="food-energy">{f(food.kcal_100)} <small>kcal</small></div></div>)}{filtered.length===0&&<p className="empty-state">Aucun résultat dans tes aliments enregistrés.</p>}</div>
+      <div className="page-heading"><h1>Mes ingrédients</h1><p>Recherche dans la base officielle Ciqual ou dans les produits de marque, puis ajoute-les à ta bibliothèque personnelle. Tu peux toujours créer tes propres ingrédients et compléments.</p></div>
+
+      <section className="panel">
+        <h2>Créer un ingrédient personnalisé</h2>
+        <label>Nom de l’aliment ou du complément<input value={newFoodName} onChange={e=>setNewFoodName(e.target.value)} placeholder="Ex. Whey vanille, créatine, magnésium"/></label>
+        <div className="nutrient-grid">
+          <label>Énergie (kcal)<input type="number" min="0" step="0.1" value={newFoodN.kcal} onChange={e=>setNewFoodN({...newFoodN,kcal:e.target.value})} placeholder="360"/></label>
+          <label>Protéines (g)<input type="number" min="0" step="0.1" value={newFoodN.protein} onChange={e=>setNewFoodN({...newFoodN,protein:e.target.value})} placeholder="7"/></label>
+          <label>Glucides (g)<input type="number" min="0" step="0.1" value={newFoodN.carbs} onChange={e=>setNewFoodN({...newFoodN,carbs:e.target.value})} placeholder="78"/></label>
+          <label>Lipides (g)<input type="number" min="0" step="0.1" value={newFoodN.fat} onChange={e=>setNewFoodN({...newFoodN,fat:e.target.value})} placeholder="1.5"/></label>
+          <label>Fibres (g) · facultatif<input type="number" min="0" step="0.1" value={newFoodN.fiber} onChange={e=>setNewFoodN({...newFoodN,fiber:e.target.value})} placeholder="—"/></label>
+        </div>
+        <button className="primary-button wide" disabled={busy} onClick={submitFood}>Enregistrer mon ingrédient</button>
+      </section>
+
+      <section className="panel">
+        <div className="database-heading"><div><h2>Base officielle Ciqual 2025</h2><p className="hint">3 484 aliments français · 3 339 avec une valeur énergétique · recherche hors ligne</p></div><span className="database-count">3 484</span></div>
+        <input type="search" value={ciqualQuery} onChange={e=>setCiqualQuery(e.target.value)} placeholder="Rechercher : poulet, riz, banane…" />
+        {ciqualError&&<p className="search-error">{ciqualError}</p>}
+        {ciqualQuery.trim().length<3&&<p className="hint">Saisis au moins 3 caractères. Les 10 premiers résultats les plus pertinents s’affichent.</p>}
+        {ciqualQuery.trim().length>=3&&ciqualMatches.length===0&&<p className="empty-state">Aucun aliment trouvé dans Ciqual. Tu peux essayer un autre terme ou créer ton aliment manuellement.</p>}
+        <div className="food-list">
+          {ciqualMatches.map(item=>{
+            const saved=activeFoods.some(food=>food.origin_ref==='ciqual:'+item.c);
+            return <div className="food-row database-row" key={item.c}>
+              <div><b>{item.n}</b><small>{item.g??'Aliment Ciqual'} · {f(item.k)} kcal / 100 g</small><small>P {f(item.p,1)} g · G {f(item.h,1)} g · L {f(item.l,1)} g</small></div>
+              <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addCiqualFood(item)}>{saved?'Ajouté':'Ajouter'}</button>
+            </div>;
+          })}
+        </div>
+        <p className="source-note">Source : Anses, Table Ciqual 2025, licence ouverte. Certaines valeurs absentes dans la source restent indiquées « — » et ne sont pas estimées. <a href="https://ciqual.anses.fr/cms/fr/node/19" target="_blank" rel="noreferrer">Consulter la source officielle</a>.</p>
+      </section>
+
+      <section className="panel">
+        <h2>Produits de marque · Open Food Facts</h2>
+        <p className="hint">Pour les yaourts de marque, céréales, barres protéinées, boissons, compléments alimentaires, etc. Cette recherche nécessite une connexion Internet.</p>
+        <form className="off-search" onSubmit={e=>{e.preventDefault();void runOffSearch();}}>
+          <input type="search" value={offQuery} onChange={e=>setOffQuery(e.target.value)} placeholder="Ex. skyr, Danone, whey…" />
+          <button type="submit" className="secondary-button" disabled={offLoading||offQuery.trim().length<3}>{offLoading?'Recherche…':'Rechercher'}</button>
+        </form>
+        {offError&&<p className="search-error">{offError}</p>}
+        {offProducts.length>0&&<div className="food-list">
+          {offProducts.map(product=>{
+            const saved=activeFoods.some(food=>food.origin_ref==='off:'+product.code);
+            return <div className="food-row database-row" key={product.code}>
+              <div><b>{product.name}</b><small>{product.brand??'Marque non indiquée'}{product.quantity?' · '+product.quantity:''}</small><small>{f(product.nutrition.kcal)} kcal / 100 g · P {f(product.nutrition.protein,1)} g · G {f(product.nutrition.carbs,1)} g · L {f(product.nutrition.fat,1)} g</small><a className="product-source" href={product.url} target="_blank" rel="noreferrer">Voir la fiche produit</a></div>
+              <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addOffFood(product)}>{saved?'Ajouté':'Ajouter'}</button>
+            </div>;
+          })}
+        </div>}
+        <p className="source-note">Open Food Facts est une base collaborative : les informations peuvent être incomplètes ou erronées. Vérifie toujours l’étiquette du produit. Pour respecter les limites de l’API, cette recherche ne se lance que lorsque tu appuies sur « Rechercher ».</p>
+      </section>
+
+      <section className="panel">
+        <div className="database-heading"><div><h2>Ma bibliothèque d’ingrédients</h2><p className="hint">{activeFoods.length} ingrédient(s) sauvegardé(s) sur cet appareil</p></div></div>
+        <input type="search" value={foodSearch} onChange={e=>setFoodSearch(e.target.value)} placeholder="Filtrer mes ingrédients…" />
+        {filtered.length===0?<p className="empty-state">{activeFoods.length?'Aucun ingrédient correspondant.':'Tes ingrédients ajoutés apparaîtront ici.'}</p>:<div className="food-list">
+          {filtered.map(food=><div className="food-row" key={food.id}>
+            <div><b>{food.name}</b><small>{food.origin==='manual'?'Personnalisé':food.origin==='off_copy'?'Open Food Facts':'Ciqual 2025'} · {f(food.kcal_100)} kcal / 100 g</small></div>
+            <button type="button" className="delete-button" title="Supprimer de ma bibliothèque" aria-label={'Supprimer '+food.name} onClick={()=>removeFood(food)}>×</button>
+          </div>)}
+        </div>}
+        <p className="source-note">Tu vois les 10 derniers ingrédients ajoutés, ou les 10 premiers résultats lorsque tu filtres. La suppression retire l’ingrédient de la bibliothèque, sans effacer les anciens repas ni les recettes déjà enregistrées.</p>
+      </section>
     </>}
     {tab==='recipes'&&<>
       <div className="page-heading"><h1>Constructeur de recettes</h1><p>Ajoute chaque ingrédient et sa quantité. Les valeurs sont calculées automatiquement pour 100 g de recette.</p></div>
