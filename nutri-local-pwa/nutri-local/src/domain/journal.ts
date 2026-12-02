@@ -107,25 +107,54 @@ export function recipeNutrition(ingredients: IngredientSnapshot[], totalWeight: 
 export async function listFoods(db: IDBDatabase): Promise<FoodRow[]> {
   return read(db, ['user_foods'], async tx => {
     const rows = await req(tx.objectStore('user_foods').getAll()) as FoodRow[];
-    return rows.filter(r => !r.archived_at).sort((a,b) => a.name.localeCompare(b.name, 'fr'));
+    return rows.filter(r => !r.archived_at).sort((a,b) => b.created_at.localeCompare(a.created_at) || a.name.localeCompare(b.name, 'fr'));
   });
 }
 
-export async function saveIngredient(writer: Writer, input: { name: string; brand?: string; basis: 'g'|'ml'; nutrition: Nutrition }): Promise<FoodRow> {
+export async function saveIngredient(writer: Writer, input: {
+  name: string;
+  brand?: string;
+  basis: 'g'|'ml';
+  nutrition: Nutrition;
+  origin?: FoodRow['origin'];
+  originRef?: string | null;
+  notes?: string | null;
+}): Promise<FoodRow> {
   const name = input.name.trim();
   if (!name) throw new Error('Donne un nom à cet ingrédient.');
   if (Object.values(input.nutrition).some(n => !validN(n))) throw new Error('Les valeurs nutritionnelles doivent être positives ou laissées vides.');
   if (input.nutrition.kcal === null) throw new Error('La valeur énergétique (kcal pour 100 g) est obligatoire.');
+  const origin = input.origin ?? 'manual';
+  const originRef = input.originRef ?? null;
   const now = iso();
   const row: FoodRow = {
     id: newId(), kind: 'ingredient', name, brand: input.brand?.trim() || null, basis: input.basis,
     kcal_100: input.nutrition.kcal, protein_100: input.nutrition.protein, carbs_100: input.nutrition.carbs,
     fat_100: input.nutrition.fat, fiber_100: input.nutrition.fiber,
-    origin: 'manual', origin_ref: null, is_favorite: 0, notes: null,
+    origin, origin_ref: originRef, is_favorite: 0, notes: input.notes ?? null,
     created_at: now, updated_at: now, archived_at: null,
   };
-  await writer.write(['user_foods'], tx => { tx.objectStore('user_foods').add(row); });
+  await writer.write(['user_foods'], async tx => {
+    const store = tx.objectStore('user_foods');
+    if (originRef) {
+      const existing = (await req(store.getAll())) as FoodRow[];
+      if (existing.some(item => !item.archived_at && item.origin_ref === originRef)) {
+        throw new Error('Cet aliment est déjà enregistré dans tes ingrédients.');
+      }
+    }
+    store.add(row);
+  });
   return row;
+}
+
+export async function archiveFood(writer: Writer, foodId: string): Promise<void> {
+  await writer.write(['user_foods'], async tx => {
+    const store = tx.objectStore('user_foods');
+    const food = await req(store.get(foodId)) as FoodRow | undefined;
+    if (food && !food.archived_at) {
+      store.put({ ...food, archived_at: iso(), updated_at: iso() });
+    }
+  });
 }
 
 export async function saveRecipe(writer: Writer, nameInput: string, ingredients: IngredientSnapshot[]): Promise<FoodRow> {
