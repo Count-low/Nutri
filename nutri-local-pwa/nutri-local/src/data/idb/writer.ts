@@ -31,10 +31,12 @@ export class Writer {
   private db: IDBDatabase;
   private sink: StatusSink;
   private tail: Promise<unknown> = Promise.resolve();
+  private afterWrite?: (stores: readonly string[]) => void;
 
-  constructor(db: IDBDatabase, sink: StatusSink) {
+  constructor(db: IDBDatabase, sink: StatusSink, afterWrite?: (stores: readonly string[]) => void) {
     this.db = db;
     this.sink = sink;
+    this.afterWrite = afterWrite;
   }
 
   write<T>(stores: readonly string[], fn: (tx: IDBTransaction) => T | Promise<T>): Promise<T> {
@@ -43,7 +45,7 @@ export class Writer {
     const p = this.tail.then(run, run);
     this.tail = p.then(() => undefined, () => undefined);
     return p.then(
-      (v) => { this.sink.ok(); return v; },
+      (v) => { this.sink.ok(); try { this.afterWrite?.(stores); } catch { /* La synchronisation ne doit jamais annuler une écriture locale. */ } return v; },
       (e) => { this.sink.fail(e); throw e; },
     );
   }
