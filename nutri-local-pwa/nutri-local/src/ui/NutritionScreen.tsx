@@ -59,6 +59,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const [modal,setModal]=useState<Modal>(null);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [refreshing,setRefreshing]=useState(false);
   const [foodSearch,setFoodSearch]=useState('');
   const [logFood,setLogFood]=useState('');
   const [logGrams,setLogGrams]=useState('100');
@@ -91,23 +92,31 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   };
 
   const refresh = useCallback(async () => {
-    const [fs,cs,es,g] = await Promise.all([listFoods(rt.db),listCategories(rt.db),listLogForDate(rt.db,date),goalsForDate(rt.db,date)]);
-    setFoods(fs); setCategories(cs); setEntries(es); setGoal(g);
-    setLogCategory(cs.some(c=>c.id===logCategory)?logCategory:(cs[0]?.id ?? ''));
-    setGoalCalories(g?.calories_kcal == null ? '' : String(g.calories_kcal));
-    setGoalProtein(g?.protein_g == null ? '' : String(g.protein_g));
-    setGoalCarbs(g?.carbs_g == null ? '' : String(g.carbs_g));
-    setGoalFat(g?.fat_g == null ? '' : String(g.fat_g));
-    const all = await read(rt.db,['food_log_entries'],async tx => await req(tx.objectStore('food_log_entries').getAll()) as LogRow[]);
-    const rows: Array<{date:string;n:Nutrition;count:number}> = [];
-    for(let i=6;i>=0;i--){
-      const d=new Date(`${date}T12:00:00`); d.setDate(d.getDate()-i);
-      const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      const day=all.filter(x=>x.log_date===key&&!x.deleted_at);
-      if(day.length) rows.push({date:key,n:totals(day),count:day.length});
+    const started=performance.now();
+    setRefreshing(true);
+    try {
+      const [fs,cs,es,g] = await Promise.all([listFoods(rt.db),listCategories(rt.db),listLogForDate(rt.db,date),goalsForDate(rt.db,date)]);
+      setFoods(fs); setCategories(cs); setEntries(es); setGoal(g);
+      setLogCategory(cs.some(c=>c.id===logCategory)?logCategory:(cs[0]?.id ?? ''));
+      setGoalCalories(g?.calories_kcal == null ? '' : String(g.calories_kcal));
+      setGoalProtein(g?.protein_g == null ? '' : String(g.protein_g));
+      setGoalCarbs(g?.carbs_g == null ? '' : String(g.carbs_g));
+      setGoalFat(g?.fat_g == null ? '' : String(g.fat_g));
+      const all = await read(rt.db,['food_log_entries'],async tx => await req(tx.objectStore('food_log_entries').getAll()) as LogRow[]);
+      const rows: Array<{date:string;n:Nutrition;count:number}> = [];
+      for(let i=6;i>=0;i--){
+        const d=new Date(`${date}T12:00:00`); d.setDate(d.getDate()-i);
+        const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const day=all.filter(x=>x.log_date===key&&!x.deleted_at);
+        if(day.length) rows.push({date:key,n:totals(day),count:day.length});
+      }
+      setHistory(rows);
+    } finally {
+      const remaining=180-(performance.now()-started);
+      if(remaining>0) await new Promise(resolve=>window.setTimeout(resolve,remaining));
+      setRefreshing(false);
     }
-    setHistory(rows);
-  },[rt.db,date]);
+  },[rt.db,date,logCategory]);
 
   useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:String(e)));},[refresh]);
   useEffect(()=>{ if(cloudState.kind==='synced') void refresh().catch(e=>setError(e instanceof Error?e.message:String(e))); },[cloudState,refresh]);
@@ -189,6 +198,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
 
   return <div className="nutrition-shell">
     <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel · {profileName}</div></div><StatusPill /><CloudSyncPill /><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages" title="Réglages">⚙</button></header>
+    <div className={`refresh-progress ${refreshing?'active':''}`} aria-hidden="true"><span/></div>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
     {tab==='settings'&&<>
       <div className="page-heading settings-page-heading"><h1>Réglages</h1><p>Gère ton compte, ta synchronisation et tes sauvegardes. Ouvre uniquement la rubrique dont tu as besoin.</p></div>
