@@ -100,6 +100,21 @@ export function App() {
     };
   }, [session?.user.id, recovery, supported]);
 
+  const updatePseudonym = async (nextName: string) => {
+    if (!supabase || !session) throw new Error('Aucun compte connecté.');
+    const name = nextName.trim();
+    if (name.length < 2 || name.length > 32) throw new Error('Le pseudonyme doit contenir entre 2 et 32 caractères.');
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .update({ pseudonym: name, updated_at: new Date().toISOString() })
+      .eq('user_id', session.user.id);
+    if (profileError) throw profileError;
+    const { error: metadataError } = await supabase.auth.updateUser({ data: { pseudonym: name } });
+    if (metadataError) throw new Error('Le pseudonyme est enregistré, mais sa copie de connexion n’a pas pu être actualisée. Reconnecte-toi avec Internet.');
+    setProfileName(name);
+    if (runtimeRef.current) await setRuntimeProfileName(runtimeRef.current, name);
+  };
+
   const signOut = async () => {
     const current = runtimeRef.current;
     current?.sync?.stop();
@@ -134,7 +149,7 @@ export function App() {
       {opening && <div className="loading-screen">Ouverture du compte et synchronisation des données…</div>}
       {error && !rt && <div className="app-error" role="alert">{error}</div>}
       {stale && rt && <div className="app-error">La base locale a changé dans un autre onglet. Recharge cette page.</div>}
-      {rt && <NutritionScreen rt={rt} profileName={profileName} onSignOut={() => void signOut()} />}
+      {rt && <NutritionScreen rt={rt} profileName={profileName} email={session?.user.email ?? ''} onUpdatePseudonym={updatePseudonym} onSignOut={() => void signOut()} />}
     </>
   );
 }
