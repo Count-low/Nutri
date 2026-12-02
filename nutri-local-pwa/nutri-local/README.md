@@ -60,7 +60,7 @@ Les paramètres d'authentification et la migration SQL sont documentés dans [do
 - Les règles RLS isolent les données de chaque utilisateur dans la base cloud.
 - Le stockage local IndexedDB n'est pas chiffré au repos. Sur un appareil partagé, déconnecte-toi et protège la session du navigateur.
 - La table `nutri_admins` est une liste d'autorisation préparatoire. L'interface administrateur et les fonctions serveur de gestion de comptes (déblocage, changement d'identifiants, suppression) ne sont pas encore développées.
-- Le changement de pseudonyme depuis l'interface n'est pas encore disponible.
+- Le pseudonyme peut être modifié dans Réglages, indépendamment de l'adresse e-mail.
 - Les exports JSON et les copies locales ne remplacent pas une stratégie de sauvegarde serveur.
 
 ## Sources nutritionnelles
