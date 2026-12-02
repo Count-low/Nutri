@@ -16,7 +16,8 @@ import { cloudSyncStatus } from '../data/cloudSync.ts';
 import { AccountSettings } from './AccountSettings.tsx';
 import { SocialScreen } from './SocialScreen.tsx';
 import { ProfileScreen } from './ProfileScreen.tsx';
-import { BarcodeScanner, NutritionLabelScanner, type ScannedLabelNutrition } from './FoodScanners.tsx';
+import { BarcodeScanner } from './FoodScanners.tsx';
+import { NutritionLabelScanner, type ScannedLabelNutrition } from './NutritionLabelScanner.tsx';
 
 type Tab = 'journal' | 'social' | 'foods' | 'stats' | 'profile' | 'settings';
 type Modal = 'log' | 'category' | null;
