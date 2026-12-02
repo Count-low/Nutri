@@ -509,3 +509,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 :root[data-theme="light"] .settings-file-label{color:var(--fg)}
 :root[data-theme="light"] .meal-share-button{background:#e9f6ed;color:#236c43;border-color:#c5e1ce}
 :root[data-theme="light"] .settings-sync-card p,:root[data-theme="light"] .settings-accordion small{color:var(--muted)}
+
+
+/* Actualisation douce : barre discrète, sans bloquer l'interface */
+.refresh-progress{height:3px;max-width:1180px;margin:-10px auto 12px;overflow:hidden;border-radius:999px;background:transparent;opacity:0;transition:opacity .22s ease}
+.refresh-progress.active{opacity:1;background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.refresh-progress span{display:block;width:34%;height:100%;border-radius:999px;background:var(--accent);transform:translateX(-110%);opacity:.9}
+.refresh-progress.active span{animation:nutri-refresh-sweep 1.05s ease-in-out infinite}
+@keyframes nutri-refresh-sweep{0%{transform:translateX(-110%)}100%{transform:translateX(410%)}}
+@media(prefers-reduced-motion:reduce){.refresh-progress.active span{animation:none;transform:translateX(0);width:100%}}
