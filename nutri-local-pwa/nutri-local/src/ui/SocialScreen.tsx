@@ -121,7 +121,7 @@ export function SocialScreen({ profileName }: { profileName: string }) {
       const enriched = await Promise.all(basePosts.map(async (post) => {
         let imageUrl: string | null = null;
         if (post.image_path && storageClient) {
-          const { data } = await storageClient.storage.from('nutri-social').createSignedUrl(post.image_path, 3600);
+          const { data } = await storageClient.storage.from('nutri-social').createSignedUrl(post.image_path, 600);
           imageUrl = data?.signedUrl ?? null;
         }
         const postComments = comments.filter((comment) => comment.post_id === post.id);
@@ -300,7 +300,7 @@ export function SocialScreen({ profileName }: { profileName: string }) {
         reason: 'Publication signalée par un membre',
       });
       if (reportError) throw reportError;
-      setNotice('Signalement transmis. Merci de contribuer à garder un espace respectueux.');
+      setNotice('Signalement enregistré. Merci de contribuer à garder un espace respectueux.');
     });
   };
 
