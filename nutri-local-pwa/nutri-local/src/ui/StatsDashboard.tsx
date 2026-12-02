@@ -132,7 +132,11 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
     setRange(value);
     const today = todayLocal();
     setEndDate(today);
-    if (value !== 'custom' && value !== 'all') setStartDate(addDays(today, 1 - Number(value)));
+    if (value !== 'custom' && value !== 'all') {
+      setStartDate(addDays(today, 1 - Number(value)));
+      // Une vue de 7 jours doit montrer chaque journée, pas une unique moyenne hebdomadaire.
+      if (value === '7') setGrouping('day');
+    }
     if (value === 'all' && entries.length) {
       const dates = entries.filter(row => !row.deleted_at).map(row => row.log_date).sort();
       if (dates.length) setStartDate(dates[0]!);
@@ -211,6 +215,8 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
           <label>Au<input type="date" value={endDate} min={startDate} onChange={event => setEndDate(event.target.value)} /></label>
         </div>}
       </div>
+
+      {range === '7' && <p className="hint">Sur 7 jours, l’axe X « Par jour » affiche chaque journée renseignée. « Par semaine » regroupe les journées en un seul point (moyenne ou total de la semaine).</p>}
 
       <div className="stats-series-picker">
         <div className="stats-control-title">Axe Y · Choisis les courbes à afficher</div>
