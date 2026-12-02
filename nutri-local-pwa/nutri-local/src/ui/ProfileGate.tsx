@@ -70,10 +70,11 @@ export function ProfileGate({
             ))}
           </div>
           {selected && <section className="profile-form">
-            <label>PIN de {selected.name}<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={6} value={pin}
+            <label>PIN Nutri-Local de {selected.name}<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={6} value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
               onKeyDown={(e) => { if (e.key === 'Enter') void unlock(); }} placeholder="6 chiffres" /></label>
             <button type="button" className="primary-button wide" disabled={busy || pin.length !== 6} onClick={() => void unlock()}>{busy ? 'Vérification…' : 'Déverrouiller mon profil'}</button>
+            <p className="profile-security-note">Attention : ce PIN protège uniquement l’accès au profil sur cet appareil. Ne saisis jamais ici le mot de passe de ta messagerie, de ta banque ou d’un autre compte. Utilise un code différent et réservé à Nutri-Local.</p>
           </section>}
           <button type="button" className="profile-link" onClick={() => { setMode('create'); setError(''); setPin(''); }}>+ Créer un autre profil sur cet appareil</button>
         </>
@@ -81,13 +82,13 @@ export function ProfileGate({
         <>
           <div className="profile-heading"><h1>{profiles.length ? 'Créer un profil' : 'Créer ton profil'}</h1><p>{profiles.length ? 'Ce profil aura sa propre bibliothèque, ses repas et ses statistiques sur cet appareil.' : 'Tes données déjà enregistrées seront conservées dans ton premier profil.'}</p></div>
           <section className="profile-form">
-            <label>Nom du profil<input type="text" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Evan, Maman, Papa…" autoComplete="off" /></label>
+            <label>Pseudonyme ou identifiant<input type="text" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} placeholder="Choisis un pseudonyme ou un identifiant" autoComplete="username" /></label>
             <label>Choisis un PIN à 6 chiffres<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6 chiffres" /></label>
             <label>Confirme ton PIN<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={confirmPin}
               onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
               onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="Retape le même PIN" /></label>
-            <p className="profile-security-note">Le PIN est vérifié localement. Il n'est jamais envoyé à GitHub. Il verrouille l'accès dans l'application, mais ne chiffre pas les fichiers de données du navigateur.</p>
+            <p className="profile-security-note"><strong>Important — sécurité limitée :</strong> choisis un PIN unique, réservé à Nutri-Local. Ne réutilise aucun mot de passe ou code provenant de ta messagerie, de ta banque ou d’un autre compte. Le PIN verrouille l’interface, mais ne chiffre pas les données enregistrées dans le navigateur.</p>
             <button type="button" className="primary-button wide" disabled={busy || name.trim().length < 2 || pin.length !== 6 || confirmPin.length !== 6} onClick={() => void create()}>{busy ? 'Création…' : 'Créer mon profil'}</button>
           </section>
           {profiles.length > 0 && <button type="button" className="profile-link" onClick={() => { setMode('select'); setError(''); }}>← Retour aux profils</button>}
