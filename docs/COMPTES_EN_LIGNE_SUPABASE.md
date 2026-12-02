@@ -12,6 +12,7 @@
 - Écran de création de compte, connexion et déconnexion.
 - Confirmation de l'adresse e-mail et récupération du mot de passe par lien.
 - Création automatique d'une ligne de profil via le déclencheur SQL.
+- Modification du pseudonyme depuis les réglages, sans modifier l'adresse e-mail de connexion.
 - Base locale IndexedDB distincte pour chaque UUID de compte, sur chaque appareil.
 - Synchronisation cloud des profils, objectifs, catégories, ingrédients/recettes, repas et mesures.
 - Récupération des données cloud à l'ouverture et synchronisation lors des écritures locales, du retour du réseau, du focus et périodiquement si l'application reste ouverte.
@@ -44,7 +45,6 @@ La synchronisation est périodique et fondée sur les horodatages des enregistre
 2. Tester en pratique deux comptes distincts et plusieurs appareils : inscription, confirmation, connexion, création d'un aliment, ajout au journal, synchronisation dans les deux sens, fonctionnement hors ligne et reprise réseau.
 3. Tester la confidentialité RLS en vérifiant qu'un compte ne peut jamais lire les données d'un autre.
 4. Mettre en place les fonctions serveur sécurisées et l'interface administrateur. La table `nutri_admins` seule ne constitue pas un espace administrateur fonctionnel.
-5. Ajouter la modification du pseudonyme depuis l'interface.
 6. Définir une procédure de sauvegarde et de restauration des données cloud.
 
 ## Données locales de test
