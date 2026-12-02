@@ -117,10 +117,11 @@ export function SocialScreen({ profileName }: { profileName: string }) {
         comments = (commentResult.data ?? []) as unknown as SocialComment[];
         reactions = (reactionResult.data ?? []) as unknown as Array<{ post_id: string; user_id: string }>;
       }
+      const storageClient = supabase;
       const enriched = await Promise.all(basePosts.map(async (post) => {
         let imageUrl: string | null = null;
-        if (post.image_path) {
-          const { data } = await supabase.storage.from('nutri-social').createSignedUrl(post.image_path, 3600);
+        if (post.image_path && storageClient) {
+          const { data } = await storageClient.storage.from('nutri-social').createSignedUrl(post.image_path, 3600);
           imageUrl = data?.signedUrl ?? null;
         }
         const postComments = comments.filter((comment) => comment.post_id === post.id);
