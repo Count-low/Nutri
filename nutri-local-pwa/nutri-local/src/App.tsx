@@ -56,17 +56,20 @@ export function App() {
     setStale(false);
 
     void (async () => {
-      const { data: account, error: accountError } = await supabase
-        .from('profiles')
-        .select('pseudonym')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-      if (accountError) throw accountError;
       const metadataName = session.user.user_metadata?.pseudonym;
-      const name = typeof account?.pseudonym === 'string'
-        ? account.pseudonym
-        : typeof metadataName === 'string' ? metadataName : '';
-      if (name.length < 2) throw new Error('Le pseudonyme du compte est introuvable. Contacte le support Nutri-Local.');
+      let name = typeof metadataName === 'string' ? metadataName : '';
+      // Le pseudonyme est conservé dans les métadonnées Auth pour permettre l'ouverture hors ligne.
+      // Si le réseau est disponible, la table profiles reste la référence la plus récente.
+      if (navigator.onLine) {
+        const { data: account, error: accountError } = await supabase
+          .from('profiles')
+          .select('pseudonym')
+          .eq('user_id', session.user.id)
+          .maybeSingle();
+        if (!accountError && typeof account?.pseudonym === 'string') name = account.pseudonym;
+      }
+      if (name.length < 2) name = session.user.email?.split('@')[0] ?? '';
+      if (name.length < 2) throw new Error('Le pseudonyme du compte est introuvable. Reconnecte-toi avec Internet.');
 
       // Une base locale indépendante par UUID Supabase : les anciens profils de test ne sont jamais réutilisés.
       const databaseName = `nutrilocal_account_${session.user.id.replace(/-/g, '')}`;
