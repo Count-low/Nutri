@@ -1,35 +1,55 @@
 # Nutri-Local
 
-Application web progressive de suivi nutritionnel personnel. Les données de chaque installation restent dans IndexedDB sur l'appareil : aucun compte, aucune synchronisation et aucune base de données centrale.
+Application web progressive de suivi nutritionnel personnel. Chaque profil dispose de sa propre base IndexedDB sur son appareil : aucun compte en ligne, aucune synchronisation et aucune base centrale.
 
-## Fonctionnalités disponibles
+## Profils locaux
+
+- Création d'un profil par nom et PIN à 6 chiffres.
+- Le premier profil réutilise la base IndexedDB historique `nutrilocal` : les repas et aliments déjà saisis sont conservés.
+- Chaque profil suivant dispose d'une base IndexedDB distincte : journal, objectifs, catégories, ingrédients, recettes et statistiques ne se mélangent pas.
+- PIN vérifié localement avec PBKDF2-HMAC-SHA256, sel aléatoire et 600 000 itérations. Après 5 tentatives incorrectes, verrouillage temporaire de 30 secondes.
+- Le PIN n'est jamais envoyé à GitHub ni stocké en clair.
+- Le PIN est un verrouillage d'accès léger à l'interface : les données IndexedDB ne sont pas chiffrées. Une personne ayant un accès technique au navigateur peut inspecter ou modifier le stockage local.
+- Les profils sont propres à chaque appareil. Il n'y a pas de synchronisation automatique entre téléphones.
+
+## Journal et bibliothèque nutritionnelle
 
 - Journal quotidien avec navigation par date et heure de consommation.
 - Les catégories de repas n'apparaissent dans le journal qu'après le premier aliment enregistré ; les catégories restent personnalisables.
 - Création d'ingrédients et de compléments alimentaires avec valeurs nutritionnelles saisies manuellement.
 - Base Ciqual 2025 intégrée localement : 3 484 aliments français, dont 3 339 avec une valeur énergétique exploitable. Recherche dès 3 caractères, limitée aux 10 premiers résultats.
-- Recherche complémentaire de produits de marque via Open Food Facts. Recherche déclenchée par bouton (pas à chaque frappe) pour respecter les limites de l'API.
-- Bibliothèques d'ingrédients et de recettes séparées. Recherche d'ingrédients par suggestions dès 3 caractères dans le constructeur de recettes.
+- Recherche complémentaire de produits de marque via Open Food Facts. Recherche déclenchée par bouton, pas à chaque frappe.
+- Bibliothèques d'ingrédients et de recettes séparées.
+- Constructeur de recettes avec suggestions d'ingrédients dès 3 caractères.
 - Suppression de la bibliothèque par archivage : les repas déjà enregistrés et les recettes conservent leurs instantanés nutritionnels.
 - Calcul des kcal, protéines, glucides, lipides et fibres disponibles pour une portion ou une recette.
-- Objectifs datés, historique journalier et tableaux sur les 7 derniers jours.
 - Enregistrement automatique local, export JSON et restauration avec sauvegarde de sécurité.
+
+## Statistiques configurables
+
+- Historique complet du profil actif.
+- Axe X : jour, semaine ou mois.
+- Période : 7, 30, 90, 180, 365 jours, tout l'historique ou plage personnalisée.
+- Axe Y : sélection multiple des calories, protéines, glucides, lipides et fibres.
+- Superposition de plusieurs courbes ou affichage en barres.
+- Moyenne quotidienne par semaine ou par mois, calculée sur les journées réellement renseignées ; les journées sans saisie ne sont pas transformées en zéro.
+- Total par période et tableau de détail.
+- Si calories et macronutriments sont affichés ensemble, l'axe gauche est en kcal et l'axe droit en grammes.
 
 ## Sources nutritionnelles
 
-- **Anses — Table Ciqual 2025** : 3 484 aliments et 74 constituants dans la source complète. Nutri-Local embarque les valeurs d'énergie, protéines, glucides, lipides, fibres, sucres, acides gras saturés, sel, calcium, fer et sodium utiles à cette version. Les valeurs absentes dans la source restent inconnues : elles ne sont pas estimées.
-  Référence : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, DOI [10.57745/RDMHWY](https://doi.org/10.57745/RDMHWY). Licence Ouverte / Open Licence 2.0. [Source officielle](https://ciqual.anses.fr/cms/fr/node/19).
-- **Open Food Facts** : recherche de produits de marque en ligne. Les données sont collaboratives et peuvent être incomplètes ; vérifier les valeurs sur l'emballage. La recherche plein texte utilise le point d'accès historique `/cgi/search.pl`, car le point d'accès de recherche v2 ne prend pas en charge les termes en texte libre. Les requêtes sont explicites, mises en cache en mémoire et espacées pour respecter les limites annoncées par Open Food Facts.
+- **Anses — Table Ciqual 2025** : référentiel embarqué dans l'application, disponible hors connexion. Référence : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, DOI [10.57745/RDMHWY](https://doi.org/10.57745/RDMHWY). Licence Ouverte / Open Licence 2.0. [Source officielle](https://ciqual.anses.fr/cms/fr/node/19).
+- **Open Food Facts** : recherche de produits de marque en ligne. Les données sont collaboratives et peuvent être incomplètes ; vérifier les valeurs sur l'emballage.
 
-## Données et sauvegardes
+## Sauvegardes et limites
 
-Chaque installation conserve ses propres données dans IndexedDB. Les données personnelles ne sont ni envoyées à GitHub, ni partagées entre utilisateurs ou appareils. La base Ciqual est un référentiel public embarqué dans l'application ; les aliments et recettes personnels restent sur l'appareil.
+Chaque profil doit être sauvegardé séparément. Les exports JSON contiennent les données du profil actif, pas son PIN ni le registre des autres profils. Pour transférer un profil vers un autre appareil : créer le profil localement sur le nouvel appareil, puis restaurer la sauvegarde correspondante. Le PIN doit être défini à nouveau sur ce nouvel appareil.
 
-**Important :** les données locales peuvent être perdues lors d'une réinitialisation du navigateur, d'une désinstallation ou de la perte de l'appareil. Conserve régulièrement une sauvegarde à l'extérieur de l'appareil. Sur iPhone, Safari et l'application installée peuvent avoir des stockages distincts.
+Les données locales peuvent être perdues lors d'une réinitialisation du navigateur, d'une désinstallation ou de la perte de l'appareil. Conserve régulièrement une sauvegarde à l'extérieur de l'appareil. Sur iPhone, Safari et l'application installée peuvent avoir des stockages distincts.
 
 ## Fonctions restant à développer
 
-Suivi corporel avancé, graphiques longue durée, scan de codes-barres, affichage détaillé des micronutriments et analyses avancées.
+Suivi corporel avancé, graphiques longue durée pour le poids et les mesures, scan de codes-barres et affichage détaillé des micronutriments.
 
 ## Développement
 
