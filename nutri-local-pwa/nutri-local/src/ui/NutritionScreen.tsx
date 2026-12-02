@@ -11,6 +11,8 @@ import { searchOpenFoodFacts, type OffProduct } from '../data/off/search.ts';
 import { read, req } from '../data/idb/writer.ts';
 import { StatusPill } from './StatusPill.tsx';
 import { StatsDashboard } from './StatsDashboard.tsx';
+import { CloudSyncPill } from './CloudSyncPill.tsx';
+import { cloudSyncStatus } from '../data/cloudSync.ts';
 
 type Tab = 'journal' | 'foods' | 'recipes' | 'stats' | 'settings';
 type Modal = 'log' | 'category' | null;
@@ -43,7 +45,7 @@ function MacroLine({n, compact=false}:{n:Nutrition;compact?:boolean}) {
   </div>;
 }
 
-export function NutritionScreen({rt,profileName,onLockProfile}:{rt:Runtime;profileName:string;onLockProfile:()=>void}) {
+export function NutritionScreen({rt,profileName,onSignOut}:{rt:Runtime;profileName:string;onSignOut:()=>void}) {
   const [tab,setTab]=useState<Tab>('journal');
   const [date,setDate]=useState(today());
   const [foods,setFoods]=useState<FoodRow[]>([]);
@@ -76,6 +78,7 @@ export function NutritionScreen({rt,profileName,onLockProfile}:{rt:Runtime;profi
   const [offError,setOffError]=useState('');
   const [offLoading,setOffLoading]=useState(false);
   const [recipeSearch,setRecipeSearch]=useState('');
+  const cloudState = useSyncExternalStore(cloudSyncStatus.subscribe, cloudSyncStatus.getSnapshot);
 
   const refresh = useCallback(async () => {
     const [fs,cs,es,g] = await Promise.all([listFoods(rt.db),listCategories(rt.db),listLogForDate(rt.db,date),goalsForDate(rt.db,date)]);
@@ -97,6 +100,7 @@ export function NutritionScreen({rt,profileName,onLockProfile}:{rt:Runtime;profi
   },[rt.db,date]);
 
   useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:String(e)));},[refresh]);
+  useEffect(()=>{ if(cloudState.kind==='synced') void refresh().catch(e=>setError(e instanceof Error?e.message:String(e))); },[cloudState,refresh]);
   useEffect(()=>{
     let cancelled=false;
     fetch(import.meta.env.BASE_URL+'ciqual-2025.json')
@@ -173,10 +177,10 @@ export function NutritionScreen({rt,profileName,onLockProfile}:{rt:Runtime;profi
   const shiftDate=(delta:number)=>{const d=new Date(`${date}T12:00:00`);d.setDate(d.getDate()+delta);setDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);};
   const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
 
-  if(tab==='settings') return <div className="nutrition-shell"><div className="appbar"><button className="back-button" onClick={()=>setTab('journal')}>← Journal</button><b>Réglages et sauvegarde</b><button className="profile-lock-button" onClick={onLockProfile}>Verrouiller</button></div><DataScreen rt={rt}/></div>;
+  if(tab==='settings') return <div className="nutrition-shell"><div className="appbar"><button className="back-button" onClick={()=>setTab('journal')}>← Journal</button><b>Réglages et sauvegarde</b><button className="profile-lock-button" onClick={onSignOut}>Déconnexion</button></div><DataScreen rt={rt}/></div>;
 
   return <div className="nutrition-shell">
-    <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel · {profileName}</div></div><StatusPill /><button className="profile-lock-button" title="Verrouiller et changer de profil" onClick={onLockProfile}>Verrouiller</button><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages">⚙</button></header>
+    <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel · {profileName}</div></div><StatusPill /><CloudSyncPill /><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages">⚙</button></header>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
     {tab==='journal'&&<>
       <section className="datebar"><button onClick={()=>shiftDate(-1)} aria-label="Jour précédent">‹</button><div><b>{dayLabel(date)}</b><small>{date===today()?'Aujourd’hui':'Historique'}</small></div><button onClick={()=>shiftDate(1)} aria-label="Jour suivant">›</button><input aria-label="Choisir une date" type="date" value={date} onChange={e=>setDate(e.target.value)}/></section>
