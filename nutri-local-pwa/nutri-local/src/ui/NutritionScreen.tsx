@@ -237,6 +237,27 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       <div className="page-heading"><h1>Mes ingrédients</h1><p>Recherche dans la base officielle Ciqual ou dans les produits de marque, puis ajoute-les à ta bibliothèque personnelle. Tu peux toujours créer tes propres ingrédients et compléments.</p></div>
 
       <section className="panel">
+        <h2>Produits de marque · Open Food Facts</h2>
+        <p className="hint">Pour les yaourts de marque, céréales, barres protéinées, boissons, compléments alimentaires, etc. Cette recherche nécessite une connexion Internet.</p>
+        <form className="off-search" onSubmit={e=>{e.preventDefault();void runOffSearch();}}>
+          <input type="search" value={offQuery} onChange={e=>{setOffQuery(e.target.value);setOffProducts([]);setOffError("");}} placeholder="Ex. skyr, Danone, whey…" />
+          <button type="submit" className="secondary-button" disabled={offLoading||offQuery.trim().length<3}>{offLoading?'Recherche…':'Rechercher'}</button>
+        </form>
+        {offError&&<p className="search-error">{offError}</p>}
+        {offProducts.length>0&&<div className="food-list">
+          {offProducts.map(product=>{
+            const saved=activeFoods.some(food=>food.origin_ref==='off:'+product.code);
+            return <div className="food-row database-row" key={product.code}>
+              <div><b>{product.name}</b><small>{product.brand??'Marque non indiquée'}{product.quantity?' · '+product.quantity:''}</small><small>{f(product.nutrition.kcal)} kcal / 100 g · P {f(product.nutrition.protein,1)} g · G {f(product.nutrition.carbs,1)} g · L {f(product.nutrition.fat,1)} g</small><a className="product-source" href={product.url} target="_blank" rel="noreferrer">Voir la fiche produit</a></div>
+              <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addOffFood(product)}>{saved?'Ajouté':'Ajouter'}</button>
+            </div>;
+          })}
+        </div>}
+        <p className="source-note">Open Food Facts est une base collaborative : les informations peuvent être incomplètes ou erronées. Vérifie toujours l’étiquette du produit. Pour respecter les limites de l’API, cette recherche ne se lance que lorsque tu appuies sur « Rechercher ».</p>
+      </section>
+
+
+      <section className="panel">
         <h2>Créer un ingrédient personnalisé</h2>
         <label>Nom de l’aliment ou du complément<input value={newFoodName} onChange={e=>setNewFoodName(e.target.value)} placeholder="Ex. Whey vanille, créatine, magnésium"/></label>
         <div className="nutrient-grid">
@@ -265,26 +286,6 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
           })}
         </div>
         <p className="source-note">Source : Anses, Table Ciqual 2025, licence ouverte. Certaines valeurs absentes dans la source restent indiquées « — » et ne sont pas estimées. <a href="https://ciqual.anses.fr/cms/fr/node/19" target="_blank" rel="noreferrer">Consulter la source officielle</a>.</p>
-      </section>
-
-      <section className="panel">
-        <h2>Produits de marque · Open Food Facts</h2>
-        <p className="hint">Pour les yaourts de marque, céréales, barres protéinées, boissons, compléments alimentaires, etc. Cette recherche nécessite une connexion Internet.</p>
-        <form className="off-search" onSubmit={e=>{e.preventDefault();void runOffSearch();}}>
-          <input type="search" value={offQuery} onChange={e=>{setOffQuery(e.target.value);setOffProducts([]);setOffError("");}} placeholder="Ex. skyr, Danone, whey…" />
-          <button type="submit" className="secondary-button" disabled={offLoading||offQuery.trim().length<3}>{offLoading?'Recherche…':'Rechercher'}</button>
-        </form>
-        {offError&&<p className="search-error">{offError}</p>}
-        {offProducts.length>0&&<div className="food-list">
-          {offProducts.map(product=>{
-            const saved=activeFoods.some(food=>food.origin_ref==='off:'+product.code);
-            return <div className="food-row database-row" key={product.code}>
-              <div><b>{product.name}</b><small>{product.brand??'Marque non indiquée'}{product.quantity?' · '+product.quantity:''}</small><small>{f(product.nutrition.kcal)} kcal / 100 g · P {f(product.nutrition.protein,1)} g · G {f(product.nutrition.carbs,1)} g · L {f(product.nutrition.fat,1)} g</small><a className="product-source" href={product.url} target="_blank" rel="noreferrer">Voir la fiche produit</a></div>
-              <button className={saved?'added-button':'mini-add-button'} disabled={saved||busy} onClick={()=>addOffFood(product)}>{saved?'Ajouté':'Ajouter'}</button>
-            </div>;
-          })}
-        </div>}
-        <p className="source-note">Open Food Facts est une base collaborative : les informations peuvent être incomplètes ou erronées. Vérifie toujours l’étiquette du produit. Pour respecter les limites de l’API, cette recherche ne se lance que lorsque tu appuies sur « Rechercher ».</p>
       </section>
 
       <section className="panel">
