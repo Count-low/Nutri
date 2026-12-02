@@ -3,8 +3,6 @@ name: Deploy Nutri-Local to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - 'nutri-local-pwa/nutri-local/vite.config.ts'
   workflow_dispatch:
 
 permissions:
