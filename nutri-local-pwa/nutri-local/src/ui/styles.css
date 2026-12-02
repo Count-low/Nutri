@@ -231,3 +231,29 @@ button{cursor:pointer}
 .stats-table-note{margin:8px 0 0;color:var(--muted);font-size:10px}
 @media(min-width:640px){.profile-gate{padding-top:74px}.stats-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.stats-date-range{grid-column:1/-1}}
 @media(max-width:390px){.profile-gate{width:calc(100% - 22px)}.profile-heading h1{font-size:22px}.segmented button{font-size:9px}.stats-controls{padding:10px;gap:8px}.stats-chart-card,.stats-table-card{padding:10px}}
+
+
+/* Comptes Supabase et synchronisation multi-appareils */
+.auth-page{width:min(calc(100% - 28px),620px);min-height:100vh;margin:0 auto;padding:calc(env(safe-area-inset-top) + 52px) 0 calc(env(safe-area-inset-bottom) + 40px);display:flex;flex-direction:column;align-items:center}
+.auth-brand-mark{width:58px;height:58px;border-radius:19px;display:grid;place-items:center;background:linear-gradient(145deg,#2c614b,#15382b);border:1px solid #47745f;color:#c7f5de;font-weight:900;font-size:30px;box-shadow:0 10px 30px #0005}
+.auth-eyebrow{font-size:9px;letter-spacing:.17em;font-weight:800;color:#8e9b9d;margin:15px 0 34px;text-align:center}
+.auth-card{width:100%;max-width:440px;border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:19px}
+.auth-heading{text-align:center;margin:0 0 20px}
+.auth-heading h1,.auth-card h1{font-size:24px;line-height:1.15;letter-spacing:-.04em;margin:0}
+.auth-heading p,.auth-card>p{font-size:13px;color:var(--muted);max-width:380px;margin:9px auto 0;text-align:center}
+.auth-card label{display:flex;flex-direction:column;gap:6px;color:#c6cbd5;font-size:12px;font-weight:650;margin-bottom:12px}
+.auth-card input{width:100%;min-height:47px;border:1px solid var(--line);border-radius:11px;background:#0d0f14;color:var(--fg);padding:10px 12px;font-size:16px;letter-spacing:normal;margin:0}
+.auth-card input:focus{border-color:var(--accent2);outline:none;box-shadow:0 0 0 2px #39b98222}
+.auth-note{font-size:11px;line-height:1.55;color:var(--muted);margin:7px 0 13px}
+.auth-error,.auth-success{padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5;margin:10px 0}
+.auth-error{color:#ffd0d0;background:#3a2024;border:1px solid #75404a}
+.auth-success{color:#c7f5de;background:#183126;border:1px solid #315c46}
+.auth-link{display:block;width:100%;min-height:38px;border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:700;padding:8px;margin-top:5px}
+.auth-footer{margin:auto 0 0;padding-top:34px;text-align:center;color:#747f8f;font-size:10px;max-width:400px}
+.cloud-sync-pill{display:inline-flex;align-items:center;gap:6px;max-width:160px;padding:6px 9px;border-radius:999px;border:1px solid var(--line);background:#121820;color:#c2cbd8;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cloud-sync-dot{width:7px;height:7px;border-radius:50%;background:#8792a2;flex:none}
+.cloud-sync-pill.syncing .cloud-sync-dot{background:#eab96b;animation:cloudpulse 1.2s ease-in-out infinite}
+.cloud-sync-pill.synced .cloud-sync-dot{background:var(--accent)}
+.cloud-sync-pill.offline .cloud-sync-dot,.cloud-sync-pill.error .cloud-sync-dot{background:var(--danger)}
+@keyframes cloudpulse{50%{opacity:.35}}
+@media(max-width:480px){.appbar{gap:7px;flex-wrap:wrap}.appbar>div:first-child{flex:1 1 100%}.cloud-sync-pill{font-size:9px;padding:6px 7px}.profile-lock-button{font-size:10px;padding:6px 8px}}
