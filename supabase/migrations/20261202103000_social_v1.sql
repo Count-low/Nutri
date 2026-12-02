@@ -117,7 +117,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   select p.pseudonym into new.author_name
   from public.profiles p
@@ -127,7 +127,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists set_nutri_social_post_author on public.nutri_social_posts;
 create trigger set_nutri_social_post_author
@@ -205,7 +205,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   select p.pseudonym into new.author_name
   from public.profiles p
@@ -215,7 +215,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists set_nutri_social_comment_author on public.nutri_social_comments;
 create trigger set_nutri_social_comment_author
