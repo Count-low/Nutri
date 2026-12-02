@@ -233,7 +233,7 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
         <h2>Produits de marque · Open Food Facts</h2>
         <p className="hint">Pour les yaourts de marque, céréales, barres protéinées, boissons, compléments alimentaires, etc. Cette recherche nécessite une connexion Internet.</p>
         <form className="off-search" onSubmit={e=>{e.preventDefault();void runOffSearch();}}>
-          <input type="search" value={offQuery} onChange={e=>setOffQuery(e.target.value)} placeholder="Ex. skyr, Danone, whey…" />
+          <input type="search" value={offQuery} onChange={e=>{setOffQuery(e.target.value);setOffProducts([]);setOffError("");}} placeholder="Ex. skyr, Danone, whey…" />
           <button type="submit" className="secondary-button" disabled={offLoading||offQuery.trim().length<3}>{offLoading?'Recherche…':'Rechercher'}</button>
         </form>
         {offError&&<p className="search-error">{offError}</p>}
