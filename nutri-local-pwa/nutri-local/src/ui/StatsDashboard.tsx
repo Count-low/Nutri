@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { cloudSyncStatus } from '../data/cloudSync.ts';
 import { read, req } from '../data/idb/writer.ts';
 import type { LogRow } from '../domain/journal.ts';
 import { todayLocal } from '../domain/dates.ts';
@@ -117,6 +118,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
   const [aggregation, setAggregation] = useState<Aggregation>('average');
   const [chartType, setChartType] = useState<ChartType>('line');
   const [selected, setSelected] = useState<Metric[]>(['protein', 'carbs', 'fat']);
+  const cloudState = useSyncExternalStore(cloudSyncStatus.subscribe, cloudSyncStatus.getSnapshot);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,7 +128,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
       .catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [db]);
+  }, [db, cloudState]);
 
   const setRangeValue = (value: string) => {
     setRange(value);
