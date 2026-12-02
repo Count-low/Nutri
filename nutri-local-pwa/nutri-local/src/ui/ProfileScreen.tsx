@@ -22,7 +22,7 @@ export function ProfileScreen({profileName,email,mealCount,foodCount,recipeCount
       const client=supabase;
       if(!client){setLoading(false);return;}
       try{
-        const {data:userData,error:userError}=await supabase.auth.getUser();
+        const {data:userData,error:userError}=await client.auth.getUser();
         if(userError||!userData.user) throw new Error('Reconnecte-toi pour afficher ton profil.');
         const [postResult,friendResult]=await Promise.all([
           client.from('nutri_social_posts').select('id,post_type,content,image_path,created_at').eq('user_id',userData.user.id).order('created_at',{ascending:false}).limit(30),
