@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { createLocalProfile, listProfiles, verifyProfilePin, type LocalProfile } from './data/profiles/profileStore.ts';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { isSupabaseConfigured, supabase } from './data/supabaseClient.ts';
 import { startRuntime, setRuntimeProfileName, status, type Runtime } from './runtime.ts';
 import { updates } from './pwa/updates.ts';
 import { NutritionScreen } from './ui/NutritionScreen.tsx';
-import { ProfileGate } from './ui/ProfileGate.tsx';
+import { AuthScreen } from './ui/AuthScreen.tsx';
 
 export function App() {
-  const [profiles, setProfiles] = useState<LocalProfile[]>([]);
-  const [profilesLoading, setProfilesLoading] = useState(true);
+  const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [recovery, setRecovery] = useState(false);
   const [rt, setRt] = useState<Runtime | null>(null);
-  const [activeProfile, setActiveProfile] = useState<LocalProfile | null>(null);
+  const [profileName, setProfileName] = useState('');
+  const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [supported, setSupported] = useState(true);
@@ -17,62 +20,101 @@ export function App() {
   const save = useSyncExternalStore(status.subscribe, status.getSnapshot);
   const runtimeRef = useRef<Runtime | null>(null);
 
-  const refreshProfiles = useCallback(async () => {
-    setProfilesLoading(true);
-    try {
-      setProfiles(await listProfiles());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setProfilesLoading(false);
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setAuthReady(true);
+      return;
     }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSession(nextSession);
+      if (event === 'INITIAL_SESSION') setAuthReady(true);
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
+      if (event === 'SIGNED_OUT') setRecovery(false);
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
     if (!('indexedDB' in window) || !globalThis.crypto?.subtle) {
       setSupported(false);
-      setProfilesLoading(false);
       return;
     }
-    void refreshProfiles();
-  }, [refreshProfiles]);
+    setSupported(true);
+  }, []);
 
-  const openProfile = async (profile: LocalProfile) => {
-    setError(null);
-    const runtime = await startRuntime(() => setStale(true), profile.databaseName);
-    try {
-      await setRuntimeProfileName(runtime, profile.name);
-      runtimeRef.current = runtime;
-      setRt(runtime);
-      setActiveProfile(profile);
-      setStale(false);
-    } catch (e) {
-      runtime.db.close();
-      throw e;
+  useEffect(() => {
+    if (!session || recovery || !supabase || !supported) {
+      setRt(null);
+      runtimeRef.current = null;
+      setOpening(false);
+      return;
     }
-  };
+    let cancelled = false;
+    setRt(null);
+    setOpening(true);
+    setError(null);
+    setStale(false);
 
-  const handleUnlock = async (profile: LocalProfile, pin: string) => {
-    const verified = await verifyProfilePin(profile.id, pin);
-    await openProfile(verified);
-  };
+    void (async () => {
+      const { data: account, error: accountError } = await supabase
+        .from('profiles')
+        .select('pseudonym')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      if (accountError) throw accountError;
+      const metadataName = session.user.user_metadata?.pseudonym;
+      const name = typeof account?.pseudonym === 'string'
+        ? account.pseudonym
+        : typeof metadataName === 'string' ? metadataName : '';
+      if (name.length < 2) throw new Error('Le pseudonyme du compte est introuvable. Contacte le support Nutri-Local.');
 
-  const handleCreate = async (name: string, pin: string) => {
-    const profile = await createLocalProfile(name, pin);
-    await refreshProfiles();
-    await openProfile(profile);
-  };
+      // Une base locale indépendante par UUID Supabase : les anciens profils de test ne sont jamais réutilisés.
+      const databaseName = `nutrilocal_account_${session.user.id.replace(/-/g, '')}`;
+      const runtime = await startRuntime(() => setStale(true), databaseName, session.user.id);
+      await setRuntimeProfileName(runtime, name);
+      if (cancelled) {
+        runtime.sync?.stop();
+        runtime.db.close();
+        return;
+      }
+      runtimeRef.current = runtime;
+      setProfileName(name);
+      setRt(runtime);
+    })().catch((e) => {
+      if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+    }).finally(() => {
+      if (!cancelled) setOpening(false);
+    });
 
-  const lockProfile = () => {
-    runtimeRef.current?.db.close();
+    return () => {
+      cancelled = true;
+      const current = runtimeRef.current;
+      if (current) {
+        current.sync?.stop();
+        current.db.close();
+        runtimeRef.current = null;
+      }
+    };
+  }, [session?.user.id, recovery, supported]);
+
+  const signOut = async () => {
+    const current = runtimeRef.current;
+    current?.sync?.stop();
+    current?.db.close();
     runtimeRef.current = null;
     setRt(null);
-    setActiveProfile(null);
-    setError(null);
-    void refreshProfiles();
+    setProfileName('');
+    if (!supabase) return;
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) setError(signOutError.message);
   };
 
-  useEffect(() => () => { runtimeRef.current?.db.close(); }, []);
+  if (!isSupabaseConfigured) {
+    return <main className="auth-page"><div className="auth-brand-mark">N</div><section className="auth-card">
+      <h1>Configuration incomplète</h1>
+      <p>La connexion Supabase n’est pas configurée pour cette version. Vérifie les variables VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY dans les variables Actions de GitHub, puis relance le déploiement.</p>
+    </section></main>;
+  }
 
   return (
     <>
@@ -82,12 +124,14 @@ export function App() {
           <button disabled={save.kind === 'saving'} onClick={() => void updates.applyUpdate()}>Mettre à jour</button>
         </div>
       )}
-      {!supported && <div className="app-error">Ce navigateur ne prend pas en charge le stockage local sécurisé nécessaire aux profils Nutri-Local. Ouvre l’application dans Safari ou un navigateur récent.</div>}
-      {error && !rt && <div className="app-error">{error}</div>}
-      {stale && rt && <div className="app-error">La base de données a changé dans un autre onglet. Recharge cette page.</div>}
-      {profilesLoading && !rt && supported && <div className="loading-screen">Chargement des profils…</div>}
-      {!profilesLoading && !rt && supported && <ProfileGate profiles={profiles} loading={false} onUnlock={handleUnlock} onCreate={handleCreate} />}
-      {rt && activeProfile && <NutritionScreen rt={rt} profileName={activeProfile.name} onLockProfile={lockProfile} />}
+      {!supported && <div className="app-error">Ce navigateur ne prend pas en charge IndexedDB ou les fonctions cryptographiques nécessaires. Ouvre l’application dans Safari ou un navigateur récent.</div>}
+      {authReady && !session && !recovery && <AuthScreen onRecoveryDone={() => setRecovery(false)} />}
+      {authReady && recovery && <AuthScreen recovery onRecoveryDone={() => setRecovery(false)} />}
+      {!authReady && <div className="loading-screen">Vérification de la session…</div>}
+      {opening && <div className="loading-screen">Ouverture du compte et synchronisation des données…</div>}
+      {error && !rt && <div className="app-error" role="alert">{error}</div>}
+      {stale && rt && <div className="app-error">La base locale a changé dans un autre onglet. Recharge cette page.</div>}
+      {rt && <NutritionScreen rt={rt} profileName={profileName} onSignOut={() => void signOut()} />}
     </>
   );
 }
