@@ -26,12 +26,12 @@ export function NutritionLabelScanner({ onRead, onError }: NutritionLabelScanner
     setStatus('Préparation de la photographie…');
     onError('');
 
-    let worker: Awaited<ReturnType<typeof import('tesseract.js').createWorker>> | null = null;
+    let terminateWorker: (() => Promise<void>) | null = null;
     try {
       const images = await prepareNutritionImages(file);
       const { createWorker, PSM } = await import('tesseract.js');
       let phase = 0;
-      worker = await createWorker('fra', 1, {
+      const worker = await createWorker('fra', 1, {
         logger: message => {
           if (typeof message.progress === 'number') {
             const bounded = Math.max(0, Math.min(1, message.progress));
@@ -44,6 +44,7 @@ export function NutritionLabelScanner({ onRead, onError }: NutritionLabelScanner
           }
         },
       });
+      terminateWorker = () => worker.terminate();
 
       await worker.setParameters({
         tessedit_pageseg_mode: PSM.AUTO,
@@ -87,9 +88,9 @@ export function NutritionLabelScanner({ onRead, onError }: NutritionLabelScanner
       onError(error instanceof Error ? error.message : 'La lecture de l’étiquette a échoué.');
       setStatus('');
     } finally {
-      if (worker) {
+      if (terminateWorker) {
         try {
-          await worker.terminate();
+          await terminateWorker();
         } catch {
           // Le résultat OCR ne doit pas être perdu si l’arrêt du worker échoue.
         }
