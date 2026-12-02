@@ -48,7 +48,9 @@ function MacroLine({n, compact=false}:{n:Nutrition;compact?:boolean}) {
 }
 
 export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOut}:{rt:Runtime;profileName:string;email:string;onUpdatePseudonym:(name:string)=>Promise<void>;onSignOut:()=>void}) {
-  const [tab,setTab]=useState<Tab>('journal');
+  const [tab,setTab]=useState<Tab>('social');
+  const [theme,setTheme]=useState<'dark'|'light'>(()=>{try{return (localStorage.getItem('nutri-theme') as 'dark'|'light')||'dark';}catch{return 'dark';}});
+  const [socialDraft,setSocialDraft]=useState<{content:string;type:'meal'}|null>(null);
   const [date,setDate]=useState(today());
   const [foods,setFoods]=useState<FoodRow[]>([]);
   const [categories,setCategories]=useState<CategoryRow[]>([]);
@@ -81,6 +83,12 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const [offLoading,setOffLoading]=useState(false);
   const [recipeSearch,setRecipeSearch]=useState('');
   const cloudState = useSyncExternalStore(cloudSyncStatus.subscribe, cloudSyncStatus.getSnapshot);
+  useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('nutri-theme',theme);}catch{}},[theme]);
+  const shareMeal=(cat:CategoryRow, group:LogRow[], n:Nutrition)=>{
+    const lines=group.map(item=>`• ${item.snap_name} — ${f(item.quantity,0)} g`).join('\\n');
+    const content=`Mon repas · ${cat.name}\\n${lines}\\n\\n${f(n.kcal)} kcal · Protéines ${f(n.protein,1)} g · Glucides ${f(n.carbs,1)} g · Lipides ${f(n.fat,1)} g`;
+    setSocialDraft({content,type:'meal'});setTab('social');
+  };
 
   const refresh = useCallback(async () => {
     const [fs,cs,es,g] = await Promise.all([listFoods(rt.db),listCategories(rt.db),listLogForDate(rt.db,date),goalsForDate(rt.db,date)]);
@@ -185,6 +193,8 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
     {tab==='settings'&&<>
       <div className="page-heading settings-page-heading"><h1>Réglages</h1><p>Gère ton compte, ta synchronisation et tes sauvegardes. Ouvre uniquement la rubrique dont tu as besoin.</p></div>
       <AccountSettings email={email} pseudonym={profileName} onSave={onUpdatePseudonym}/>
+      <section className="panel appearance-settings"><h2>Apparence</h2><p className="hint">Choisis le thème utilisé sur cet appareil.</p><div className="theme-switch" role="group" aria-label="Thème de l’application"><button type="button" className={theme==='light'?'selected':''} onClick={()=>setTheme('light')}>☀ Clair</button><button type="button" className={theme==='dark'?'selected':''} onClick={()=>setTheme('dark')}>☾ Sombre</button></div></section>
+      <SocialScreen profileName={profileName} settingsOnly />
       <section className="settings-sync-card">
         <div><b>Synchronisation du compte</b><p>Les données sont enregistrées sur cet appareil puis envoyées vers ton compte lorsque le réseau est disponible.</p></div>
         <CloudSyncPill/>
@@ -206,11 +216,12 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
         return <section className="meal-card" key={cat.id}><div className="meal-head"><div><b>{cat.name}</b><small>{group.length? `${group.length} aliment(s)`:'Aucun aliment'}</small></div><b>{group.length?`${f(g.kcal)} kcal`:'—'}</b></div>
           {group.map(entry=><div className="entry-row" key={entry.id}><div className="entry-time">{entry.eaten_at||'--:--'}</div><div className="entry-info"><b>{entry.snap_name}</b><small>{f(entry.quantity,0)} g · {f(entry.snap_kcal_100===null?null:entry.snap_kcal_100*entry.quantity/100)} kcal</small></div><button className="delete-button" title="Retirer du journal" onClick={()=>void run(()=>deleteLogEntry(rt.writer,entry))}>×</button></div>)}
           <div className="meal-foot"><span>P {f(g.protein,1)} g</span><span>G {f(g.carbs,1)} g</span><span>L {f(g.fat,1)} g</span></div>
+          <button type="button" className="meal-share-button" onClick={()=>shareMeal(cat,group,g)}>↗ Partager ce repas</button>
         </section>;
       })}
       <button className="text-button" onClick={()=>setModal('category')}>+ Créer une catégorie de repas</button>
     </>}
-    {tab==='social'&&<SocialScreen profileName={profileName}/>}
+    {tab==='social'&&<SocialScreen profileName={profileName} draftFromJournal={socialDraft} onDraftConsumed={()=>setSocialDraft(null)}/>}
     {tab==='foods'&&<>
       <div className="page-heading"><h1>Mes ingrédients</h1><p>Recherche dans la base officielle Ciqual ou dans les produits de marque, puis ajoute-les à ta bibliothèque personnelle. Tu peux toujours créer tes propres ingrédients et compléments.</p></div>
 
@@ -319,7 +330,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       <StatsDashboard db={rt.db}/>
     </>}
     <nav className="bottom-nav" aria-label="Navigation principale">
-      {([['journal','Journal','⌂'],['social','Fil','♡'],['foods','Aliments','◉'],['recipes','Recettes','＋'],['stats','Stats','▥'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
+      {([['social','Fil','◉'],['journal','Journal','⌂'],['foods','Aliments','▤'],['recipes','Recettes','＋'],['stats','Stats','▥'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
     </nav>
     {modal==='log'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Ajouter au journal</h2><button onClick={()=>setModal(null)}>×</button></div>
       <label>Aliment ou recette<FoodAutocomplete foods={foods} selectedId={logFood} onSelect={food=>setLogFood(food?.id??'')} placeholder="Saisis 3 caractères ou plus…" /></label>
