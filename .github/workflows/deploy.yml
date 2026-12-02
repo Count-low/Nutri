@@ -1,0 +1,65 @@
+name: Deploy Nutri-Local to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app-source.part*'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rebuild project archive
+        run: |
+          cat app-source.part* | base64 --decode > /tmp/nutri-app-source.zip
+          unzip -o /tmp/nutri-app-source.zip -d .
+
+      - name: Install dependencies
+        working-directory: nutri-local-pwa/nutri-local
+        run: npm install --no-audit --no-fund
+
+      - name: Check and build application
+        working-directory: nutri-local-pwa/nutri-local
+        run: npm run build
+
+      - name: Verify published files
+        run: |
+          test -s nutri-local-pwa/nutri-local/dist/index.html
+          test -s nutri-local-pwa/nutri-local/dist/manifest.webmanifest
+          echo "Build output verified."
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: nutri-local-pwa/nutri-local/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
