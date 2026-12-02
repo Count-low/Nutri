@@ -258,7 +258,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
         {loading ? <div className="stats-empty">Lecture de l’historique…</div>
           : error ? <div className="stats-empty error">{error}</div>
           : selectedMetrics.length === 0 ? <div className="stats-empty">Sélectionne au moins une mesure sur l’axe Y.</div>
-          : periodEntryCount === 0 ? <div className="stats-empty">Aucune saisie sur cette période. Les 7 dates restent visibles ci-dessous ; ajoute un repas au journal pour commencer à tracer tes courbes.</div>
+          : periodEntryCount === 0 ? <div className="stats-empty">Aucune saisie sur cette période. {range === '7' ? 'Les 7 dates restent visibles dans le tableau ci-dessous.' : 'Les dates de la période restent visibles dans le tableau ci-dessous.'} Ajoute un repas au journal pour commencer à tracer tes courbes.</div>
           : (
             <div className="stats-chart-scroll">
               <svg className="stats-svg" viewBox="0 0 720 270" role="img" aria-label="Graphique de suivi nutritionnel">
