@@ -3,9 +3,11 @@ import type { Runtime } from '../runtime.ts';
 import { DataScreen } from './DataScreen.tsx';
 import {
   addCategory, addFoodLog, deleteLogEntry, goalsForDate, listCategories, listFoods, listLogForDate,
-  nutritionFor, recipeNutrition, saveIngredient, saveRecipe, setGoals, today,
+  archiveFood, nutritionFor, recipeNutrition, saveIngredient, saveRecipe, setGoals, today,
   type CategoryRow, type FoodRow, type LogRow, type Nutrition, type IngredientSnapshot,
 } from '../domain/journal.ts';
+import { FoodAutocomplete } from './FoodAutocomplete.tsx';
+import { searchOpenFoodFacts, type OffProduct } from '../data/off/search.ts';
 import { read, req } from '../data/idb/writer.ts';
 import { StatusPill } from './StatusPill.tsx';
 
@@ -28,6 +30,8 @@ const totals = (items: LogRow[]): Nutrition => {
 };
 const fromFood = (food: FoodRow): Nutrition => ({kcal:food.kcal_100,protein:food.protein_100,carbs:food.carbs_100,fat:food.fat_100,fiber:food.fiber_100});
 const blankN = () => ({kcal:'',protein:'',carbs:'',fat:'',fiber:''});
+const normalizeName = (s:string) => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('fr').trim();
+interface CiqualFood { c:string; n:string; g:string|null; k:number|null; p:number|null; h:number|null; l:number|null; f:number|null; s:number|null; sf:number|null; sa:number|null; ca:number|null; fe:number|null; na:number|null; }
 
 function MacroLine({n, compact=false}:{n:Nutrition;compact?:boolean}) {
   return <div className={compact?'macroline compact':'macroline'}>
@@ -63,6 +67,14 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
   const [goalCarbs,setGoalCarbs]=useState('');
   const [goalFat,setGoalFat]=useState('');
   const [history,setHistory]=useState<Array<{date:string; n:Nutrition; count:number}>>([]);
+  const [ciqualFoods,setCiqualFoods]=useState<CiqualFood[]>([]);
+  const [ciqualQuery,setCiqualQuery]=useState('');
+  const [ciqualError,setCiqualError]=useState('');
+  const [offQuery,setOffQuery]=useState('');
+  const [offProducts,setOffProducts]=useState<OffProduct[]>([]);
+  const [offError,setOffError]=useState('');
+  const [offLoading,setOffLoading]=useState(false);
+  const [recipeSearch,setRecipeSearch]=useState('');
 
   const refresh = useCallback(async () => {
     const [fs,cs,es,g] = await Promise.all([listFoods(rt.db),listCategories(rt.db),listLogForDate(rt.db,date),goalsForDate(rt.db,date)]);
@@ -84,10 +96,26 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
   },[rt.db,date]);
 
   useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:String(e)));},[refresh]);
+  useEffect(()=>{
+    let cancelled=false;
+    fetch(import.meta.env.BASE_URL+'ciqual-2025.json')
+      .then(response=>{if(!response.ok) throw new Error('La base Ciqual locale est indisponible.'); return response.json();})
+      .then(data=>{if(!cancelled) setCiqualFoods(Array.isArray(data.foods)?data.foods:[]);})
+      .catch(e=>{if(!cancelled) setCiqualError(e instanceof Error?e.message:String(e));});
+    return ()=>{cancelled=true;};
+  },[]);
 
   const daily=useMemo(()=>totals(entries),[entries]);
   const activeFoods=useMemo(()=>foods.filter(x=>x.kind==='ingredient'),[foods]);
-  const filtered=useMemo(()=>foods.filter(x=>x.name.toLocaleLowerCase('fr').includes(foodSearch.toLocaleLowerCase('fr'))),[foods,foodSearch]);
+  const savedRecipes=useMemo(()=>foods.filter(x=>x.kind==='recipe'),[foods]);
+  const filtered=useMemo(()=>activeFoods.filter(x=>normalizeName(x.name).includes(normalizeName(foodSearch))).slice(0,10),[activeFoods,foodSearch]);
+  const filteredRecipes=useMemo(()=>savedRecipes.filter(x=>normalizeName(x.name).includes(normalizeName(recipeSearch))).slice(0,10),[savedRecipes,recipeSearch]);
+  const ciqualMatches=useMemo(()=>{
+    const q=normalizeName(ciqualQuery);
+    if(q.length<3) return [];
+    return ciqualFoods.filter(x=>x.k!==null&&normalizeName(x.n).includes(q))
+      .sort((a,b)=>Number(normalizeName(b.n).startsWith(q))-Number(normalizeName(a.n).startsWith(q))||a.n.localeCompare(b.n,'fr')).slice(0,10);
+  },[ciqualFoods,ciqualQuery]);
   const selectedFood=foods.find(x=>x.id===logFood) ?? null;
   const selectedN=selectedFood ? nutritionFor(fromFood(selectedFood),Number(logGrams)||0) : null;
 
