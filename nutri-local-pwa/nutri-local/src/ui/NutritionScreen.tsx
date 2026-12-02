@@ -306,7 +306,7 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
       {([['journal','Journal','⌂'],['foods','Aliments','◉'],['recipes','Recettes','＋'],['stats','Stats','▥'],['settings','Données','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
     </nav>
     {modal==='log'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Ajouter au journal</h2><button onClick={()=>setModal(null)}>×</button></div>
-      <label>Aliment ou recette<select value={logFood} onChange={e=>setLogFood(e.target.value)}><option value="">Choisir…</option>{foods.map(food=><option key={food.id} value={food.id}>{food.name}{food.kind==='recipe'?' · recette':''}</option>)}</select></label>
+      <label>Aliment ou recette<FoodAutocomplete foods={foods} selectedId={logFood} onSelect={food=>setLogFood(food?.id??'')} placeholder="Saisis 3 caractères ou plus…" /></label>
       <div className="form-two"><label>Quantité (g)<input type="number" min="1" value={logGrams} onChange={e=>setLogGrams(e.target.value)}/></label><label>Heure du repas<input type="time" value={logTime} onChange={e=>setLogTime(e.target.value)}/></label></div>
       <label>Repas<select value={logCategory} onChange={e=>setLogCategory(e.target.value)}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       {selectedFood&&selectedN&&<div className="recipe-preview"><div className="preview-title">Apport pour {f(Number(logGrams)||0)} g</div><MacroLine n={selectedN} compact/></div>}
