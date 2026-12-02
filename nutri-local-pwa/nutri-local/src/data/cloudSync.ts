@@ -85,7 +85,19 @@ function applyRemoteRows(db: IDBDatabase, rows: Array<{ collection: Collection; 
   const stores = [...new Set(rows.map((row) => row.collection))];
   return new Promise((resolve, reject) => {
     const tx = db.transaction(stores, 'readwrite');
-    for (const row of rows) tx.objectStore(row.collection).put(row.data);
+    for (const row of rows) {
+      const key = row.data.id as IDBValidKey;
+      const store = tx.objectStore(row.collection);
+      const request = store.get(key);
+      request.onsuccess = () => {
+        const current = request.result as Row | undefined;
+        // Recontrôle la version locale au moment précis de l'écriture pour ne pas
+        // écraser une saisie effectuée pendant le téléchargement cloud.
+        if (!current || rowTime(row.collection, row.data) >= rowTime(row.collection, current)) {
+          store.put(row.data);
+        }
+      };
+    }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error('Écriture des données synchronisées impossible.'));
     tx.onabort = () => reject(tx.error ?? new Error('Synchronisation locale annulée.'));
@@ -177,6 +189,7 @@ export class CloudSyncController {
     cloudSyncStatus.set({ kind: 'syncing' });
     try {
       const remote = await this.fetchCloudRows();
+      if (this.stopped) return;
       const remoteByKey = new Map(remote.map((row) => [`${row.collection}\u0000${row.record_id}`, row]));
       const localRows = new Map<Collection, Row[]>();
       for (const collection of COLLECTIONS) localRows.set(collection, await getAll(this.db, collection));
@@ -209,7 +222,9 @@ export class CloudSyncController {
         }
       }
 
+      if (this.stopped) return;
       await applyRemoteRows(this.db, remoteToApply);
+      if (this.stopped) return;
       for (let i = 0; i < toUpload.length; i += 100) {
         const batch = toUpload.slice(i, i + 100);
         const { error } = await supabase
