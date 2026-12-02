@@ -7,6 +7,7 @@ import {
   type CategoryRow, type FoodRow, type LogRow, type Nutrition, type IngredientSnapshot,
 } from '../domain/journal.ts';
 import { read, req } from '../data/idb/writer.ts';
+import { StatusPill } from './StatusPill.tsx';
 
 type Tab = 'journal' | 'foods' | 'recipes' | 'stats' | 'settings';
 type Modal = 'log' | 'category' | null;
@@ -129,7 +130,7 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
   if(tab==='settings') return <div className="nutrition-shell"><div className="appbar"><button className="back-button" onClick={()=>setTab('journal')}>← Journal</button><b>Réglages et sauvegarde</b></div><DataScreen rt={rt}/></div>;
 
   return <div className="nutrition-shell">
-    <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel personnel</div></div><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages">⚙</button></header>
+    <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel personnel</div></div><StatusPill /><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages">⚙</button></header>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
     {tab==='journal'&&<>
       <section className="datebar"><button onClick={()=>shiftDate(-1)} aria-label="Jour précédent">‹</button><div><b>{dayLabel(date)}</b><small>{date===today()?'Aujourd’hui':'Historique'}</small></div><button onClick={()=>shiftDate(1)} aria-label="Jour suivant">›</button><input aria-label="Choisir une date" type="date" value={date} onChange={e=>setDate(e.target.value)}/></section>
