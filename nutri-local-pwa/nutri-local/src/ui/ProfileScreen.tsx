@@ -57,7 +57,9 @@ export function ProfileScreen({profileName,email,mealCount,foodCount,recipeCount
     <div className="profile-stats">
       <div><strong>{posts.length}</strong><span>Publications</span></div>
       <div><strong>{friends}</strong><span>Amis</span></div>
-      <div><strong>{mealCount}</strong><span>Repas notés</span></div>
+      <div><strong>{mealCount}</strong><span>Repas · 7 j</span></div>
+      <div><strong>{foodCount}</strong><span>Aliments</span></div>
+      <div><strong>{recipeCount}</strong><span>Recettes</span></div>
     </div>
     <div className="profile-section-heading"><h2>Mes publications</h2><span>Ton activité dans le fil privé</span></div>
     {error&&<p className="search-error">{error}</p>}
