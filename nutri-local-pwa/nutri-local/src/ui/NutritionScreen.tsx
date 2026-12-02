@@ -135,6 +135,23 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
     if(['kcal','protein','carbs','fat'].some(k=>newFoodN[k as keyof typeof newFoodN].trim()==='')){setError('Renseigne les kcal, protéines, glucides et lipides pour 100 g.');return;}
     void run(async()=>{await saveIngredient(rt.writer,{name:newFoodName,basis:'g',nutrition});setNewFoodName('');setNewFoodN(blankN());});
   };
+  const addCiqualFood = (item:CiqualFood) => void run(async()=>{
+    await saveIngredient(rt.writer,{name:item.n,basis:'g',nutrition:{kcal:item.k,protein:item.p,carbs:item.h,fat:item.l,fiber:item.f},origin:'reference_copy',originRef:'ciqual:'+item.c,notes:'Source : Anses, Table Ciqual 2025 (DOI 10.57745/RDMHWY). Valeurs pour 100 g.'});
+  });
+  const runOffSearch = async () => {
+    if(offQuery.trim().length<3){setOffError('Saisis au moins 3 caractères.');return;}
+    setOffLoading(true);setOffError('');setOffProducts([]);
+    try { setOffProducts(await searchOpenFoodFacts(offQuery)); }
+    catch(e){setOffError(e instanceof Error?e.message:String(e));}
+    finally {setOffLoading(false);}
+  };
+  const addOffFood = (product:OffProduct) => void run(async()=>{
+    await saveIngredient(rt.writer,{name:product.name,brand:product.brand??undefined,basis:'g',nutrition:product.nutrition,origin:'off_copy',originRef:'off:'+product.code,notes:'Source : Open Food Facts (fiche '+product.url+'). Valeurs déclarées par la communauté, à vérifier sur l’emballage.'});
+  });
+  const removeFood = (food:FoodRow) => {
+    if(!window.confirm('Retirer « '+food.name+' » de tes aliments enregistrés ? Les repas déjà inscrits et les recettes conserveront leurs valeurs historiques.')) return;
+    void run(()=>archiveFood(rt.writer,food.id));
+  };
   const recipeSnapshots = (): IngredientSnapshot[] => recipeLines.map(line=>{
     const food=foods.find(x=>x.id===line.foodId);
     if(!food) throw new Error('Choisis un aliment pour chaque ligne de la recette.');
@@ -148,7 +165,7 @@ export function NutritionScreen({rt}:{rt:Runtime}) {
   }),[recipeLines,foods]);
   const recipeWeight=previewIngredients.reduce((a,x)=>a+x.quantity_g,0);
   const recipePreview=recipeWeight?recipeNutrition(previewIngredients,recipeWeight):null;
-  const submitRecipe=()=>{try{const ingredients=recipeSnapshots();void run(async()=>{await saveRecipe(rt.writer,recipeName,ingredients);setRecipeName('');setRecipeLines([{foodId:'',grams:'100'}]);setTab('foods');});}catch(e){setError(e instanceof Error?e.message:String(e));}};
+  const submitRecipe=()=>{try{const ingredients=recipeSnapshots();void run(async()=>{await saveRecipe(rt.writer,recipeName,ingredients);setRecipeName('');setRecipeLines([{foodId:'',grams:'100'}]);setTab('recipes');});}catch(e){setError(e instanceof Error?e.message:String(e));}};
   const saveCategory=()=>void run(async()=>{const row=await addCategory(rt.writer,categoryName);setCategoryName('');setLogCategory(row.id);setModal(null);});
   const saveGoal=()=>void run(async()=>{await setGoals(rt.writer,date,{calories:Number(goalCalories),kcal:null,protein:num(goalProtein),carbs:num(goalCarbs),fat:num(goalFat),fiber:null});});
 
