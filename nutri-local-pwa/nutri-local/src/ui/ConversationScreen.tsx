@@ -102,6 +102,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const fileInputRef=useRef<HTMLInputElement|null>(null);
   const cameraCaptureVideoRef=useRef<HTMLVideoElement|null>(null);
   const cameraStreamRef=useRef<MediaStream|null>(null);
+  const cameraStreamReadyRef=useRef(false);
   const cameraRecorderRef=useRef<MediaRecorder|null>(null);
   const cameraChunksRef=useRef<BlobPart[]>([]);
   const cameraChunkBytesRef=useRef(0);
@@ -315,6 +316,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     cameraCancelledRef.current=true;
     if(cameraRecorderRef.current?.state==='recording')cameraRecorderRef.current.stop();
     cameraStreamRef.current?.getTracks().forEach(track=>track.stop());
+    cameraStreamReadyRef.current=false;
   },[]);
 
   const activeConversation = useMemo(
@@ -501,6 +503,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const releaseCameraStream=()=>{
     cameraStreamRef.current?.getTracks().forEach(track=>track.stop());
     cameraStreamRef.current=null;
+    cameraStreamReadyRef.current=false;
     const video=cameraCaptureVideoRef.current;
     if(video)video.srcObject=null;
   };
@@ -515,6 +518,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     const video=cameraCaptureVideoRef.current;
     if(!video)throw new Error('Impossible d’initialiser l’aperçu caméra.');
     if(video.srcObject!==stream)video.srcObject=stream;
+    cameraStreamReadyRef.current=false;
     video.muted=true;
     video.playsInline=true;
     if(video.readyState<2||video.videoWidth===0){
@@ -526,6 +530,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       });
     }
     await video.play();
+    cameraStreamReadyRef.current=true;
     return stream;
   };
 
@@ -639,6 +644,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
         cameraPendingActionRef.current=null;
         releaseCameraStream();
         setError('Pour filmer, attends que la caméra soit prête puis maintiens le bouton.');
+      }else if(!cameraPointerActiveRef.current){
+        releaseCameraStream();
       }else if(cameraPointerActiveRef.current&&cameraLongPressRef.current){
         startCameraVideoRecording();
       }
@@ -649,6 +656,11 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       releaseCameraStream();
       setError(e instanceof Error?e.message:'Impossible d’accéder à la caméra.');
     });
+  };
+
+  const takeCameraPhotoFromKeyboard=async()=>{
+    try{await prepareCameraStream();await takeCameraPhoto();}
+    catch(e){releaseCameraStream();setError(e instanceof Error?e.message:'Impossible d’accéder à la caméra.');}
   };
 
   const finishCameraPress=()=>{
@@ -669,7 +681,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       }
       return;
     }
-    if(cameraStreamRef.current){
+    if(cameraStreamRef.current&&cameraStreamReadyRef.current){
       void takeCameraPhoto();
     }else{
       cameraPendingActionRef.current='photo';
@@ -868,6 +880,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
                 className={cameraRecording?'chat-camera-button is-recording':'chat-camera-button'}
                 onPointerDown={startCameraPress}
                 onPointerUp={finishCameraPress}
+                onClick={event=>{if(event.detail===0)void takeCameraPhotoFromKeyboard();}}
                 onPointerCancel={cancelCameraPress}
                 onContextMenu={event=>event.preventDefault()}
                 disabled={sending||recording}
