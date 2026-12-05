@@ -6,7 +6,6 @@ interface SocialProfile {
   pseudonym: string;
 }
 interface FriendSearchResult {
-  account_id: string;
   pseudonym: string;
 }
 interface FriendRow {
