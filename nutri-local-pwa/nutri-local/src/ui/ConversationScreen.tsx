@@ -309,7 +309,7 @@ export function ConversationScreen() {
   }
 
   return (
-    <section className="conversation-screen">
+    <section className={activeId ? "conversation-screen is-chat-active" : "conversation-screen"}>
       {!activeId && <div className="page-heading conversation-heading">
         <div><h1>Conversations</h1></div>
         <button type="button" className="primary-button" onClick={() => { setNewConversationOpen(value => !value); setError(''); setNotice(''); }}>
