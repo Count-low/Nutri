@@ -74,7 +74,6 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [showFriends, setShowFriends] = useState(true);
   const [composeOpen,setComposeOpen]=useState(false);
   useEffect(()=>{if(draftFromJournal){setPostText(draftFromJournal.content);setPostType(draftFromJournal.type);setComposeOpen(true);onDraftConsumed?.();}},[draftFromJournal,onDraftConsumed]);
 
