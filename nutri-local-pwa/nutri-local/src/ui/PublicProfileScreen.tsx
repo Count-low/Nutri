@@ -20,6 +20,7 @@ const postLabels: Record<string,string> = {
 };
 
 export function PublicProfileScreen({userId,onClose}:{userId:string;onClose:()=>void}) {
+  const client=supabase;
   const [profile,setProfile]=useState<PublicProfile|null>(null);
   const [posts,setPosts]=useState<PublicPost[]>([]);
   const [loading,setLoading]=useState(true);
@@ -28,17 +29,17 @@ export function PublicProfileScreen({userId,onClose}:{userId:string;onClose:()=>
   useEffect(()=>{
     let cancelled=false;
     const load=async()=>{
-      if(!supabase){setError('Service de profils indisponible.');setLoading(false);return;}
+      if(!client){setError('Service de profils indisponible.');setLoading(false);return;}
       setLoading(true);setError('');setProfile(null);setPosts([]);
       try{
-        const {data,error:profileError}=await supabase.rpc('get_nutri_public_profile',{p_user_id:userId});
+        const {data,error:profileError}=await client.rpc('get_nutri_public_profile',{p_user_id:userId});
         if(profileError)throw profileError;
         const row=Array.isArray(data)?data[0]:data;
         if(!row)throw new Error('Ce profil n’est pas disponible.');
         if(cancelled)return;
         setProfile(row as PublicProfile);
         if((row as PublicProfile).is_friend){
-          const {data:postRows,error:postsError}=await supabase
+          const {data:postRows,error:postsError}=await client
             .from('nutri_social_posts')
             .select('id,post_type,content,image_path,created_at')
             .eq('user_id',userId)
@@ -49,7 +50,7 @@ export function PublicProfileScreen({userId,onClose}:{userId:string;onClose:()=>
           const withImages=await Promise.all(rows.map(async post=>{
             let image_url:string|null=null;
             if(post.image_path){
-              const {data:signed}=await supabase.storage.from('nutri-social').createSignedUrl(post.image_path,900);
+              const {data:signed}=await client.storage.from('nutri-social').createSignedUrl(post.image_path,900);
               image_url=signed?.signedUrl??null;
             }
             return {...post,image_url};
