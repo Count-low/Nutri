@@ -206,7 +206,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
           <div className="profile-avatar-preview">{avatarPreview?<img src={avatarPreview} alt="Aperçu recadré de ton avatar" style={{transform:'scale('+avatarZoom+')'}}/>:avatarUrl?<img src={avatarUrl} alt="Avatar actuel"/>:profileName.trim().slice(0,1).toUpperCase()||'N'}</div>
           <div className="profile-avatar-edit-controls">
             <label className="profile-upload-button">Changer la photo
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event=>selectAvatar(event.target.files?.[0]??null)}/>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event=>{selectAvatar(event.target.files?.[0]??null);event.currentTarget.value="";}}/>
             </label>
             {avatarFile&&<>
               <label className="profile-zoom-control">Ajuster le recadrage
