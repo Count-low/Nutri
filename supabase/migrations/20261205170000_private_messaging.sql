@@ -54,13 +54,13 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $membership$
   select exists (
     select 1 from public.nutri_conversation_members m
     where m.conversation_id = p_conversation_id
       and m.user_id = (select auth.uid())
   );
-$;
+$membership$;
 
 revoke all on function public.is_nutri_conversation_member(uuid) from public, anon;
 grant execute on function public.is_nutri_conversation_member(uuid) to authenticated;
