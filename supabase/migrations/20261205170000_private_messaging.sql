@@ -47,38 +47,38 @@ alter table public.nutri_conversations enable row level security;
 alter table public.nutri_conversation_members enable row level security;
 alter table public.nutri_messages enable row level security;
 
+-- Definer helper avoids recursive RLS when policies inspect the membership table.
+create or replace function public.is_nutri_conversation_member(p_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.nutri_conversation_members m
+    where m.conversation_id = p_conversation_id
+      and m.user_id = (select auth.uid())
+  );
+$;
+
+revoke all on function public.is_nutri_conversation_member(uuid) from public, anon;
+grant execute on function public.is_nutri_conversation_member(uuid) to authenticated;
+
 drop policy if exists "Conversation members can read their conversations" on public.nutri_conversations;
 create policy "Conversation members can read their conversations"
   on public.nutri_conversations for select to authenticated
-  using (
-    exists (
-      select 1 from public.nutri_conversation_members m
-      where m.conversation_id = nutri_conversations.id
-        and m.user_id = (select auth.uid())
-    )
-  );
+  using (public.is_nutri_conversation_member(id));
 
 drop policy if exists "Members can read participants in their conversations" on public.nutri_conversation_members;
 create policy "Members can read participants in their conversations"
   on public.nutri_conversation_members for select to authenticated
-  using (
-    exists (
-      select 1 from public.nutri_conversation_members mine
-      where mine.conversation_id = nutri_conversation_members.conversation_id
-        and mine.user_id = (select auth.uid())
-    )
-  );
+  using (public.is_nutri_conversation_member(conversation_id));
 
 drop policy if exists "Conversation members can read messages" on public.nutri_messages;
 create policy "Conversation members can read messages"
   on public.nutri_messages for select to authenticated
-  using (
-    exists (
-      select 1 from public.nutri_conversation_members m
-      where m.conversation_id = nutri_messages.conversation_id
-        and m.user_id = (select auth.uid())
-    )
-  );
+  using (public.is_nutri_conversation_member(conversation_id));
 
 grant select on public.nutri_conversations to authenticated;
 grant select on public.nutri_conversation_members to authenticated;
