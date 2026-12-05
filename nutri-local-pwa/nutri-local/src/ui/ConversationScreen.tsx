@@ -102,6 +102,14 @@ export function ConversationScreen() {
       }, () => {
         void loadConversations().catch(e => setError(e instanceof Error ? e.message : String(e)));
       })
+      // RLS returns only messages from conversations this account belongs to.
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'nutri_messages',
+      }, () => {
+        void loadConversations().catch(e => setError(e instanceof Error ? e.message : String(e)));
+      })
       .subscribe();
     return () => { void client.removeChannel(channel); };
   }, [client, userId, loadConversations]);
