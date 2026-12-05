@@ -56,7 +56,7 @@ const errorText = (error: unknown) =>
 const dateLabel = (value: string) =>
   new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
-export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal=null, onDraftConsumed }: { profileName: string; settingsOnly?: boolean; draftFromJournal?: {content:string;type:'meal'}|null; onDraftConsumed?:()=>void }) {
+export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal=null, onDraftConsumed, onFriendsChanged }: { profileName: string; settingsOnly?: boolean; draftFromJournal?: {content:string;type:'meal'}|null; onDraftConsumed?:()=>void; onFriendsChanged?:()=>void }) {
   const [profile, setProfile] = useState<SocialProfile | null>(null);
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [incoming, setIncoming] = useState<IncomingRequest[]>([]);
@@ -212,6 +212,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
     if (responseError) throw responseError;
     setNotice(accepted ? 'Vous êtes maintenant amis.' : 'Invitation refusée.');
     await refresh();
+    onFriendsChanged?.();
   });
 
   const removeFriend = (friend: FriendRow) => {
@@ -222,6 +223,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
       if (removeError) throw removeError;
       setNotice(friend.pseudonym + ' a été retiré de tes amis.');
       await refresh();
+      onFriendsChanged?.();
     });
   };
 
