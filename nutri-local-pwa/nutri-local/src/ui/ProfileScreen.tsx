@@ -64,6 +64,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
   const [avatarPreview,setAvatarPreview]=useState<string|null>(null);
   const [avatarZoom,setAvatarZoom]=useState(1);
   const [wallColor,setWallColor]=useState(DEFAULT_WALL_COLOR);
+  const [savedWallColor,setSavedWallColor]=useState(DEFAULT_WALL_COLOR);
   const [savingProfile,setSavingProfile]=useState(false);
   const [savingAvatar,setSavingAvatar]=useState(false);
   const [profileNotice,setProfileNotice]=useState('');
@@ -117,6 +118,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
         const nextWallColor=(profileResult.data?.wall_color as string|null)??DEFAULT_WALL_COLOR;
         setAvatarPath(nextAvatarPath);
         setWallColor(/^#[0-9A-Fa-f]{6}$/.test(nextWallColor)?nextWallColor:DEFAULT_WALL_COLOR);
+        setSavedWallColor(/^#[0-9A-Fa-f]{6}$/.test(nextWallColor)?nextWallColor:DEFAULT_WALL_COLOR);
         if(nextAvatarPath){
           const {data:avatarData}=await client.storage.from('nutri-profile-assets').createSignedUrl(nextAvatarPath,3600);
           setAvatarUrl(avatarData?.signedUrl??null);
@@ -147,6 +149,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
       if(saveError)throw saveError;
       setBio(value);
       try{localStorage.setItem('nutri-profile-bio:'+userId,value);}catch{}
+      setSavedWallColor(wallColor);
       setEditing(false);
       setProfileNotice('Les modifications du profil ont été enregistrées.');
     }catch(e){setError(e instanceof Error?e.message:String(e));}
@@ -198,7 +201,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
   return <section className="profile-screen">
     <div className="profile-cover" style={{background:wallColor}}><span>MON PROFIL · NUTRI</span><div className="profile-avatar-large">{avatarPreview||avatarUrl?<img src={avatarPreview??avatarUrl??''} alt="Avatar du profil" style={{transform:avatarPreview? 'scale('+avatarZoom+')':undefined}}/>:profileName.trim().slice(0,1).toUpperCase()||'N'}</div></div>
     <div className="profile-identity">
-      <div className="profile-name-row"><div><h1>{profileName}</h1></div><button type="button" className="secondary-button compact" onClick={()=>{setDraft(bio);setEditing(value=>!value);}}>Modifier le profil</button></div>
+      <div className="profile-name-row"><div><h1>{profileName}</h1></div><button type="button" className="secondary-button compact" onClick={()=>{if(editing){setWallColor(savedWallColor);setDraft(bio);setEditing(false);}else{setDraft(bio);setEditing(true);}}}>Modifier le profil</button></div>
       {editing?<div className="profile-customisation-editor">
         <label htmlFor="profile-bio">Ta présentation (150 caractères maximum)</label>
         <textarea id="profile-bio" value={draft} onChange={e=>setDraft(e.target.value)} maxLength={150} placeholder="Quelques mots sur toi, tes objectifs ou ta motivation…"/>
@@ -227,7 +230,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
         </div>
         <div className="profile-editor-actions profile-save-row">
           <button type="button" className="primary-button compact" disabled={savingProfile} onClick={()=>void saveProfile()}>{savingProfile?'Enregistrement…':'Enregistrer les modifications'}</button>
-          <button type="button" className="secondary-button compact" onClick={()=>setEditing(false)}>Fermer</button>
+          <button type="button" className="secondary-button compact" onClick={()=>{setWallColor(savedWallColor);setDraft(bio);setEditing(false);}}>Fermer</button>
         </div>
       </div>:<p className="profile-bio">{bio||'Ajoute quelques mots pour te présenter à tes amis.'}</p>}
       {profileNotice&&<p className="profile-customisation-notice" role="status">{profileNotice}</p>}
