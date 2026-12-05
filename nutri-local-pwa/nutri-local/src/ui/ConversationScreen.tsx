@@ -673,7 +673,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       return;
     }
     if(cameraLongPressRef.current){
-      if(cameraStreamRef.current){
+      if(cameraStreamRef.current&&cameraStreamReadyRef.current){
         releaseCameraStream();
         setError('La caméra était encore en cours d’ouverture. Maintiens à nouveau pour filmer.');
       }else{
