@@ -9,7 +9,6 @@ import {
 import { FoodAutocomplete } from './FoodAutocomplete.tsx';
 import { getOpenFoodFactsByCode, searchOpenFoodFacts, type OffProduct } from '../data/off/search.ts';
 import { read, req } from '../data/idb/writer.ts';
-import { StatusPill } from './StatusPill.tsx';
 import { StatsDashboard } from './StatsDashboard.tsx';
 import { CloudSyncPill } from './CloudSyncPill.tsx';
 import { cloudSyncStatus } from '../data/cloudSync.ts';
@@ -251,7 +250,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
 
   return <div className="nutrition-shell">
-    <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel · {profileName}</div></div><StatusPill /><CloudSyncPill /><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages" title="Réglages">⚙</button></header>
+    <header className="appbar"><div className="brand">Nutri-Local</div><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button></header>
     <div className={`refresh-progress ${refreshing?'active':''}`} aria-hidden="true"><span/></div>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
     {tab==='settings'&&<>
@@ -426,14 +425,25 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
         </details>
       </div>
     </>}
-    {tab==='profile'&&<ProfileScreen profileName={profileName} email={email} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length} db={rt.db}/>}
+    {tab==='profile'&&<ProfileScreen profileName={profileName} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length} db={rt.db}/> }
     {tab==='stats'&&<>
       <div className="page-heading"><h1>Statistiques</h1><p>Récapitulatif des journées renseignées. Les jours sans saisie ne sont pas inclus dans la moyenne.</p></div>
-      <section className="panel"><h2>Objectifs quotidiens</h2><label>Calories (kcal)<input type="number" min="0" value={goalCalories} onChange={e=>setGoalCalories(e.target.value)} placeholder="Ex. 2200"/></label><div className="nutrient-grid">
-        <label>Protéines (g)<input type="number" min="0" value={goalProtein} onChange={e=>setGoalProtein(e.target.value)} placeholder="150"/></label>
-        <label>Glucides (g)<input type="number" min="0" value={goalCarbs} onChange={e=>setGoalCarbs(e.target.value)} placeholder="250"/></label>
-        <label>Lipides (g)<input type="number" min="0" value={goalFat} onChange={e=>setGoalFat(e.target.value)} placeholder="70"/></label>
-      </div><button className="primary-button wide" disabled={busy||!goalCalories} onClick={saveGoal}>Enregistrer les objectifs à partir de cette date</button><p className="hint">Les objectifs sont datés : modifier un objectif aujourd’hui ne change pas les journées précédentes.</p></section>
+      <details className="stats-goals-accordion">
+        <summary>
+          <span><strong>Objectifs quotidiens</strong><small>{goalCalories ? 'Objectif actuel : '+f(Number(goalCalories))+' kcal' : 'À configurer une première fois'}</small></span>
+          <span className="stats-goals-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div className="stats-goals-content"><div className="panel">
+          <label>Calories (kcal)<input type="number" min="0" value={goalCalories} onChange={e=>setGoalCalories(e.target.value)} placeholder="Ex. 2200"/></label>
+          <div className="nutrient-grid">
+            <label>Protéines (g)<input type="number" min="0" value={goalProtein} onChange={e=>setGoalProtein(e.target.value)} placeholder="150"/></label>
+            <label>Glucides (g)<input type="number" min="0" value={goalCarbs} onChange={e=>setGoalCarbs(e.target.value)} placeholder="250"/></label>
+            <label>Lipides (g)<input type="number" min="0" value={goalFat} onChange={e=>setGoalFat(e.target.value)} placeholder="70"/></label>
+          </div>
+          <button className="primary-button wide" disabled={busy||!goalCalories} onClick={saveGoal}>Enregistrer les objectifs à partir de cette date</button>
+          <p className="hint">Les objectifs sont datés : modifier un objectif aujourd’hui ne change pas les journées précédentes.</p>
+        </div></div>
+      </details>
       <StatsDashboard db={rt.db}/>
     </>}
     <nav className="bottom-nav" aria-label="Navigation principale">
