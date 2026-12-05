@@ -126,6 +126,7 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
   const [aggregation, setAggregation] = useState<Aggregation>('average');
   const [chartType, setChartType] = useState<ChartType>('line');
   const [selected, setSelected] = useState<Metric[]>(['protein', 'carbs', 'fat']);
+  const [showDetail, setShowDetail] = useState(false);
   const cloudState = useSyncExternalStore(cloudSyncStatus.subscribe, cloudSyncStatus.getSnapshot);
 
   useEffect(() => {
@@ -303,14 +304,22 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
         {dualAxis && <p className="stats-axis-note">Axe gauche : kcal · Axe droit : grammes (g). Les deux échelles sont indépendantes.</p>}
       </div>
 
-      {periods.length > 0 && <div className="stats-table-card">
-        <h3>Détail par {grouping === 'day' ? 'jour' : grouping === 'week' ? 'semaine' : 'mois'}</h3>
-        <div className="stats-table-wrap"><table className="stats-table">
-          <thead><tr><th>Période</th>{selectedMetrics.map(metric => <th key={metric.id}>{metric.short} ({metric.unit})</th>)}<th>Jours</th></tr></thead>
-          <tbody>{periods.slice(-18).reverse().map(row => <tr key={row.key}><td>{row.label}</td>{selectedMetrics.map(metric => <td key={metric.id}>{fmt(row.values[metric.id], 1)}</td>)}<td>{row.days}</td></tr>)}</tbody>
-        </table></div>
-        <p className="stats-table-note">{range === '7' ? 'Les 7 jours calendaires sont affichés. « — » signifie qu’aucune saisie n’a été enregistrée ce jour-là ; ce n’est pas une valeur nulle.' : `Les ${Math.min(18, periods.length)} périodes les plus récentes sont affichées. Les jours sans saisie ne sont pas assimilés à zéro.`}</p>
-      </div>}
+      {periods.length > 0 && <>
+        <div className="stats-detail-action">
+          <div><strong>Historique détaillé</strong><small>Consulte les valeurs période par période si nécessaire</small></div>
+          <button type="button" className="secondary-button compact" aria-expanded={showDetail} onClick={() => setShowDetail(value => !value)}>
+            {showDetail ? 'Masquer le détail' : 'Voir le détail'} <span aria-hidden="true">{showDetail ? '⌃' : '⌄'}</span>
+          </button>
+        </div>
+        {showDetail && <div className="stats-table-card">
+          <h3>Détail par {grouping === 'day' ? 'jour' : grouping === 'week' ? 'semaine' : 'mois'}</h3>
+          <div className="stats-table-wrap"><table className="stats-table">
+            <thead><tr><th>Période</th>{selectedMetrics.map(metric => <th key={metric.id}>{metric.short} ({metric.unit})</th>)}<th>Jours</th></tr></thead>
+            <tbody>{periods.slice(-18).reverse().map(row => <tr key={row.key}><td>{row.label}</td>{selectedMetrics.map(metric => <td key={metric.id}>{fmt(row.values[metric.id], 1)}</td>)}<td>{row.days}</td></tr>)}</tbody>
+          </table></div>
+          <p className="stats-table-note">{range === '7' ? 'Les 7 jours calendaires sont affichés. « — » signifie qu’aucune saisie n’a été enregistrée ce jour-là ; ce n’est pas une valeur nulle.' : `Les ${Math.min(18, periods.length)} périodes les plus récentes sont affichées. Les jours sans saisie ne sont pas assimilés à zéro.`}</p>
+        </div>}
+      </>}
     </section>
   );
 }
