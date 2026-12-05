@@ -14,7 +14,7 @@ begin
   ) then
     alter table public.profiles
       add constraint profiles_avatar_path_own_folder
-      check (avatar_path is null or avatar_path like user_id::text || '/%');
+      check (avatar_path is null or avatar_path like (user_id::text || '/%'));
   end if;
 
   if not exists (
@@ -26,8 +26,8 @@ begin
       add constraint profiles_wall_color_hex
       check (wall_color ~ '^#[0-9A-Fa-f]{6}$');
   end if;
-end
-$$;
+end;
+$;
 
 -- Private bucket: signed URLs are created only after the account has authenticated.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -57,7 +57,7 @@ create policy "Users can upload their own Nutri profile avatars"
   with check (
     bucket_id = 'nutri-profile-assets'
     and (storage.foldername(name))[1] = (select auth.uid())::text
-    and name like (select auth.uid())::text || '/avatar-%'
+    and name like ((select auth.uid())::text || '/avatar-%')
   );
 
 drop policy if exists "Users can delete their own Nutri profile avatars" on storage.objects;
