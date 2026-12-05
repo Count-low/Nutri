@@ -1090,6 +1090,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   --nutri-journal-nav-height:48px;
 }
 .nutrition-shell{
+  padding-top:calc(env(safe-area-inset-top,0px) + var(--nutri-header-content-height) + 17px);
+}
+.nutrition-shell.has-journal-subnav{
   padding-top:calc(env(safe-area-inset-top,0px) + var(--nutri-header-content-height) + var(--nutri-journal-nav-height) + 17px);
 }
 .appbar{
@@ -1166,6 +1169,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(min-width:980px){
   .nutrition-shell{
+    padding-top:calc(var(--nutri-header-content-height) + 26px);
+  }
+  .nutrition-shell.has-journal-subnav{
     padding-top:calc(var(--nutri-header-content-height) + var(--nutri-journal-nav-height) + 26px);
   }
   .appbar-inner{
@@ -1178,7 +1184,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   }
 }
 @media(max-width:520px){
-  .nutrition-shell{padding-top:calc(env(safe-area-inset-top,0px) + var(--nutri-header-content-height) + var(--nutri-journal-nav-height) + 13px)}
+  .nutrition-shell{padding-top:calc(env(safe-area-inset-top,0px) + var(--nutri-header-content-height) + 13px)}
+  .nutrition-shell.has-journal-subnav{padding-top:calc(env(safe-area-inset-top,0px) + var(--nutri-header-content-height) + var(--nutri-journal-nav-height) + 13px)}
   .appbar-inner{padding-left:13px;padding-right:13px}
   .journal-food-nav-inner{padding-left:12px;padding-right:12px}
   .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
