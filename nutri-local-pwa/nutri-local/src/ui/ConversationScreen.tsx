@@ -240,6 +240,27 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   }, [activeId, client, loadMessages, loadConversations]);
 
   useEffect(() => {
+    if(!activeId)return;
+    const pending=messages.filter(message=>
+      (message.message_type==='photo'||message.message_type==='video')
+      && Boolean(message.media_path)
+      && new Date(message.media_expires_at).getTime()>Date.now()
+    );
+    if(!pending.length)return;
+    const nextExpiry=Math.min(...pending.map(message=>new Date(message.media_expires_at).getTime()));
+    const timer=window.setTimeout(async()=>{
+      const now=Date.now();
+      for(const message of pending){
+        if(new Date(message.media_expires_at).getTime()<=now){
+          await cleanupMediaIfFinished(message.message_id);
+        }
+      }
+      try{await loadMessages(activeId);}catch(e){setError(describeChatError(e));}
+    },Math.max(0,nextExpiry-Date.now())+500);
+    return()=>window.clearTimeout(timer);
+  },[activeId,messages,cleanupMediaIfFinished,loadMessages]);
+
+  useEffect(() => {
     const list=messageListRef.current;
     if(list)list.scrollTop=list.scrollHeight;
   }, [messages]);
