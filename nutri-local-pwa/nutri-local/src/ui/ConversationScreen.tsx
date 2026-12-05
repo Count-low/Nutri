@@ -305,17 +305,17 @@ export function ConversationScreen() {
   };
 
   if (!client) {
-    return <section className="conversation-screen"><div className="conversation-empty"><strong>Messagerie indisponible</strong><p>La connexion à Supabase n’est pas configurée.</p></div></section>;
+    return <section className={activeId ? "conversation-screen is-chat-active" : "conversation-screen"}><div className="conversation-empty"><strong>Messagerie indisponible</strong><p>La connexion à Supabase n’est pas configurée.</p></div></section>;
   }
 
   return (
     <section className="conversation-screen">
-      <div className="page-heading conversation-heading">
-        <div><h1>Conversations</h1><p>Échange en privé avec tes amis ou les autres membres de Nutri-Local.</p></div>
-        {!activeId && <button type="button" className="primary-button" onClick={() => { setNewConversationOpen(value => !value); setError(''); setNotice(''); }}>
+      {!activeId && <div className="page-heading conversation-heading">
+        <div><h1>Conversations</h1></div>
+        <button type="button" className="primary-button" onClick={() => { setNewConversationOpen(value => !value); setError(''); setNotice(''); }}>
           {newConversationOpen ? 'Fermer' : '+ Nouveau message'}
-        </button>}
-      </div>
+        </button>
+      </div>}
 
       {error && <div className="app-error conversation-feedback" role="alert">{error}<button type="button" onClick={() => setError('')}>×</button></div>}
       {notice && <p className="conversation-notice" role="status">{notice}</p>}
@@ -324,9 +324,7 @@ export function ConversationScreen() {
         <div className="chat-window">
           <div className="chat-window-header">
             <button type="button" className="secondary-button compact" onClick={() => { setActiveId(null); setMessages([]); setError(''); }}>← Conversations</button>
-            <div className="chat-window-title"><strong>{activeTitle}</strong><small>{activeConversation?.conversation_type === 'group'
-              ? activeConversation.members.length + ' participants'
-              : 'Conversation privée'}</small></div>
+            <div className="chat-window-title"><strong>{activeTitle}</strong>{activeConversation?.conversation_type === 'group' && <small>{activeConversation.members.length} participants</small>}</div>
             <button type="button" className="secondary-button compact" onClick={() => void refreshActive()}>Actualiser</button>
           </div>
           <div className="chat-message-list" role="log" aria-live="polite" aria-label="Messages de la conversation">
@@ -345,7 +343,6 @@ export function ConversationScreen() {
             <textarea value={messageDraft} onChange={event => setMessageDraft(event.target.value)} maxLength={3000} rows={2} placeholder="Écris ton message…" aria-label="Ton message"/>
             <button type="submit" className="primary-button" disabled={sending || !messageDraft.trim()}>{sending ? 'Envoi…' : 'Envoyer'}</button>
           </form>
-          <p className="chat-privacy-note">Seuls les membres de cette conversation peuvent lire ses messages.</p>
         </div>
       ) : (
         <>

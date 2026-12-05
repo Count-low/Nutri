@@ -18,7 +18,7 @@ import { ProfileScreen } from './ProfileScreen.tsx';
 import { ConversationScreen } from './ConversationScreen.tsx';
 import { BarcodeScanner } from './FoodScanners.tsx';
 
-type Tab = 'journal' | 'social' | 'foods' | 'conversations' | 'stats' | 'profile' | 'settings';
+type Tab = 'social' | 'conversations' | 'nutrition' | 'stats' | 'profile';
 type Modal = 'log' | 'category' | null;
 const nowTime = () => new Date().toTimeString().slice(0,5);
 const num = (v: string) => v.trim() === '' ? null : Number(v.replace(',', '.'));
@@ -51,6 +51,8 @@ function MacroLine({n, compact=false}:{n:Nutrition;compact?:boolean}) {
 
 export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOut}:{rt:Runtime;profileName:string;email:string;onUpdatePseudonym:(name:string)=>Promise<void>;onSignOut:()=>void}) {
   const [tab,setTab]=useState<Tab>('social');
+  const [nutritionSection,setNutritionSection]=useState<'journal'|'foods'>('journal');
+  const [settingsOpen,setSettingsOpen]=useState(false);
   const [theme,setTheme]=useState<'dark'|'light'>(()=>{try{return (localStorage.getItem('nutri-theme') as 'dark'|'light')||'dark';}catch{return 'dark';}});
   const [socialDraft,setSocialDraft]=useState<{content:string;type:'meal'}|null>(null);
   const [date,setDate]=useState(today());
@@ -229,35 +231,39 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   }),[recipeLines,foods]);
   const recipeWeight=previewIngredients.reduce((a,x)=>a+x.quantity_g,0);
   const recipePreview=recipeWeight?recipeNutrition(previewIngredients,recipeWeight):null;
-  const submitRecipe=()=>{try{const ingredients=recipeSnapshots();void run(async()=>{await saveRecipe(rt.writer,recipeName,ingredients);setRecipeName('');setRecipeLines([{foodId:'',grams:'100'}]);setTab('foods');});}catch(e){setError(e instanceof Error?e.message:String(e));}};
+  const submitRecipe=()=>{try{const ingredients=recipeSnapshots();void run(async()=>{await saveRecipe(rt.writer,recipeName,ingredients);setRecipeName('');setRecipeLines([{foodId:'',grams:'100'}]);setTab('nutrition');setNutritionSection('foods');});}catch(e){setError(e instanceof Error?e.message:String(e));}};
   const saveCategory=()=>void run(async()=>{const row=await addCategory(rt.writer,categoryName);setCategoryName('');setLogCategory(row.id);setModal(null);});
   const saveGoal=()=>void run(async()=>{await setGoals(rt.writer,date,{calories:Number(goalCalories),kcal:null,protein:num(goalProtein),carbs:num(goalCarbs),fat:num(goalFat),fiber:null});});
 
   const shiftDate=(delta:number)=>{const d=new Date(`${date}T12:00:00`);d.setDate(d.getDate()+delta);setDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);};
   const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
 
-  return <div className={tab === 'journal' || tab === 'foods' ? 'nutrition-shell has-journal-subnav' : 'nutrition-shell'}>
-    <header className="appbar"><div className="appbar-inner"><div className="brand">Nutri-Local</div><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button></div></header>
-    {(tab === 'journal' || tab === 'foods') && <nav className="journal-food-nav" aria-label="Navigation Journal et Aliments">
+  return <div className={tab === 'nutrition' ? 'nutrition-shell has-journal-subnav' : 'nutrition-shell'}>
+    <header className="appbar"><div className="appbar-inner"><div className="brand">Nutri-Local</div><div className="appbar-actions"><button type="button" className="settings-gear-button" title="Ouvrir les réglages" aria-label="Ouvrir les réglages" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(true)}>⚙</button><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button></div></div></header>
+    {tab === 'nutrition' && <nav className="journal-food-nav" aria-label="Navigation Nutri : Journal et Aliments">
       <div className="journal-food-nav-inner">
-        <button type="button" className={tab==='journal'?'active':''} aria-current={tab==='journal'?'page':undefined} onClick={()=>setTab('journal')}><span>⌂</span>Journal</button>
-        <button type="button" className={tab==='foods'?'active':''} aria-current={tab==='foods'?'page':undefined} onClick={()=>setTab('foods')}><span>▤</span>Aliments</button>
+        <button type="button" className={nutritionSection==='journal'?'active':''} aria-current={nutritionSection==='journal'?'page':undefined} onClick={()=>setNutritionSection('journal')}><span>⌂</span>Journal</button>
+        <button type="button" className={nutritionSection==='foods'?'active':''} aria-current={nutritionSection==='foods'?'page':undefined} onClick={()=>setNutritionSection('foods')}><span>▤</span>Aliments</button>
       </div>
     </nav>}
     <div className={`refresh-progress ${refreshing?'active':''}`} aria-hidden="true"><span/></div>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
-    {tab==='settings'&&<>
-      <div className="page-heading settings-page-heading"><h1>Réglages</h1><p>Gère ton compte, ta synchronisation et tes sauvegardes. Ouvre uniquement la rubrique dont tu as besoin.</p></div>
-      <AccountSettings email={email} pseudonym={profileName} onSave={onUpdatePseudonym}/>
-      <section className="panel appearance-settings"><h2>Apparence</h2><p className="hint">Choisis le thème utilisé sur cet appareil.</p><div className="theme-switch" role="group" aria-label="Thème de l’application"><button type="button" className={theme==='light'?'selected':''} onClick={()=>setTheme('light')}>☀ Clair</button><button type="button" className={theme==='dark'?'selected':''} onClick={()=>setTheme('dark')}>☾ Sombre</button></div></section>
-      <section className="settings-sync-card">
-        <div><b>Synchronisation du compte</b><p>Les données sont enregistrées sur cet appareil puis envoyées vers ton compte lorsque le réseau est disponible.</p></div>
-        <CloudSyncPill/>
+    {settingsOpen&&<div className="settings-overlay" role="presentation" onClick={()=>setSettingsOpen(false)}>
+      <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title" onClick={event=>event.stopPropagation()}>
+        <div className="settings-dialog-header"><div><h1 id="settings-dialog-title">Réglages</h1><p>Compte, apparence, synchronisation et sauvegardes</p></div><button type="button" className="settings-dialog-close" aria-label="Fermer les réglages" onClick={()=>setSettingsOpen(false)}>×</button></div>
+        <div className="settings-dialog-content">
+          <AccountSettings email={email} pseudonym={profileName} onSave={onUpdatePseudonym}/>
+          <section className="panel appearance-settings"><h2>Apparence</h2><p className="hint">Choisis le thème utilisé sur cet appareil.</p><div className="theme-switch" role="group" aria-label="Thème de l’application"><button type="button" className={theme==='light'?'selected':''} onClick={()=>setTheme('light')}>☀ Clair</button><button type="button" className={theme==='dark'?'selected':''} onClick={()=>setTheme('dark')}>☾ Sombre</button></div></section>
+          <section className="settings-sync-card">
+            <div><b>Synchronisation du compte</b><p>Les données sont enregistrées sur cet appareil puis envoyées vers ton compte lorsque le réseau est disponible.</p></div>
+            <CloudSyncPill/>
+          </section>
+          <DataScreen rt={rt}/>
+          <button type="button" className="settings-signout-button" onClick={onSignOut}>Se déconnecter de ce compte sur cet appareil</button>
+        </div>
       </section>
-      <DataScreen rt={rt}/>
-      <button type="button" className="settings-signout-button" onClick={onSignOut}>Se déconnecter de ce compte sur cet appareil</button>
-    </>}
-    {tab==='journal'&&<>
+    </div>}
+    {tab==='nutrition' && nutritionSection==='journal' && <>
       <section className="datebar"><button onClick={()=>shiftDate(-1)} aria-label="Jour précédent">‹</button><div><b>{dayLabel(date)}</b><small>{date===today()?'Aujourd’hui':'Historique'}</small></div><button onClick={()=>shiftDate(1)} aria-label="Jour suivant">›</button><input aria-label="Choisir une date" type="date" value={date} onChange={e=>setDate(e.target.value)}/></section>
       <section className="hero-card"><div className="hero-head"><div><small>ÉNERGIE CONSOMMÉE</small><div className="energy"><b>{f(daily.kcal)}</b><span>kcal</span></div></div><div className="goal-chip">{goal?.calories_kcal? `Objectif ${f(goal.calories_kcal)} kcal`:'Objectif non défini'}</div></div>
         {progress!==null&&<div className="progress-track"><div style={{width:`${progress}%`}}/></div>}
@@ -277,7 +283,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       <button className="text-button" onClick={()=>setModal('category')}>+ Créer une catégorie de repas</button>
     </>}
     {tab==='social'&&<SocialScreen profileName={profileName} draftFromJournal={socialDraft} onDraftConsumed={()=>setSocialDraft(null)}/>}
-    {tab==='foods'&&<>
+    {tab==='nutrition' && nutritionSection==='foods' && <>
       <div className="page-heading"><h1>Aliments & recettes</h1><p>Retrouve tes ingrédients, tes produits scannés, les bases nutritionnelles et tes recettes dans une seule bibliothèque.</p></div>
       <div className="library-sections">
         <details className="library-main-accordion" open>
@@ -428,7 +434,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       <StatsDashboard db={rt.db}/>
     </>}
     <nav className="bottom-nav" aria-label="Navigation principale">
-      {([['social','Fil','◉'],['conversations','Messages','✉'],['stats','Stats','▥'],['profile','Profil','●'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
+      {([['social','Actualité','◉'],['conversations','Conversations','✉'],['nutrition','Nutri','▦'],['stats','Stats','▥'],['profile','Profil','●']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>{setTab(id);setSettingsOpen(false);}}><span>{icon}</span><small>{label}</small></button>)}
     </nav>
     {modal==='log'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Ajouter au journal</h2><button onClick={()=>setModal(null)}>×</button></div>
       <label>Aliment ou recette<FoodAutocomplete foods={foods} selectedId={logFood} onSelect={food=>setLogFood(food?.id??'')} placeholder="Saisis 3 caractères ou plus…" /></label>

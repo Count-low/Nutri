@@ -157,6 +157,12 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
   const days = useMemo(() => dayRows(entries, startDate, endDate), [entries, startDate, endDate]);
   const periods = useMemo(() => aggregateDays(days, grouping, aggregation), [days, grouping, aggregation]);
   const selectedMetrics = METRICS.filter(metric => selected.includes(metric.id));
+  const averageFor = (metric: Metric) => {
+    const values = days
+      .filter(day => day.entries > 0 && day.values[metric] !== null)
+      .map(day => day.values[metric] as number);
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  };
   const periodEntryCount = days.reduce((sum, day) => sum + day.entries, 0);
   const recordedDayCount = days.filter(day => day.entries > 0).length;
   const hasCalories = selected.includes('kcal');
@@ -196,10 +202,24 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
 
   return (
     <section className="stats-dashboard">
-      <div className="stats-heading"><div><h2>Analyse nutritionnelle</h2><p>{loading ? 'Chargement de ton historique…' : dateRangeLabel}</p></div><span className="stats-data-count">{periodEntryCount} saisie(s) · {recordedDayCount}/{days.length} jours</span></div>
+      <div className="stats-heading"><div><h2>Analyse nutritionnelle</h2><p>{loading ? 'Chargement de ton historique…' : dateRangeLabel}</p></div><span className="stats-data-count">{periodEntryCount} saisie(s) · {recordedDayCount}/{days.length} jours renseignés</span></div>
 
-      <div className="stats-controls">
-        <label>Période
+      <div className="stats-overview" aria-label="Moyennes nutritionnelles par jour renseigné">
+        {METRICS.map(metric => <button
+          type="button"
+          className={selected.includes(metric.id) ? 'stats-overview-card selected' : 'stats-overview-card'}
+          key={metric.id}
+          aria-pressed={selected.includes(metric.id)}
+          onClick={() => toggleMetric(metric.id)}
+        >
+          <span className="stats-overview-label"><i style={{ background: metric.color }} />{metric.label}</span>
+          <strong>{fmt(averageFor(metric.id), metric.id === 'kcal' ? 0 : 1)} <small>{metric.unit}</small></strong>
+          <span className="stats-overview-foot">moyenne / jour renseigné</span>
+        </button>)}
+      </div>
+
+      <div className="stats-controls stats-controls-simplified">
+        <label className="stats-period-control">Période
           <select value={range} onChange={event => setRangeValue(event.target.value)}>
             <option value="7">7 derniers jours</option>
             <option value="30">30 derniers jours</option>
@@ -210,37 +230,28 @@ export function StatsDashboard({ db }: { db: IDBDatabase }) {
             <option value="custom">Personnalisée</option>
           </select>
         </label>
-        <label>Axe X
-          <select value={grouping} onChange={event => setGrouping(event.target.value as Grouping)}>
-            <option value="day">Par jour</option>
-            <option value="week" disabled={range === "7"}>Par semaine</option>
-            <option value="month" disabled={range === "7"}>Par mois</option>
-          </select>
-        </label>
-        <label>Type de graphique
-          <select value={chartType} onChange={event => setChartType(event.target.value as ChartType)}>
-            <option value="line">Courbes</option>
-            <option value="bar">Barres</option>
-          </select>
-        </label>
+        <div className="stats-control-block">
+          <span>Regroupement</span>
+          <div className="stats-segmented" role="group" aria-label="Regrouper les données">
+            <button type="button" className={grouping === 'day' ? 'active' : ''} onClick={() => setGrouping('day')}>Jour</button>
+            <button type="button" className={grouping === 'week' ? 'active' : ''} disabled={range === '7'} onClick={() => setGrouping('week')}>Semaine</button>
+            <button type="button" className={grouping === 'month' ? 'active' : ''} disabled={range === '7'} onClick={() => setGrouping('month')}>Mois</button>
+          </div>
+        </div>
+        <div className="stats-control-block">
+          <span>Graphique</span>
+          <div className="stats-segmented" role="group" aria-label="Type de graphique">
+            <button type="button" className={chartType === 'line' ? 'active' : ''} onClick={() => setChartType('line')}>Courbes</button>
+            <button type="button" className={chartType === 'bar' ? 'active' : ''} onClick={() => setChartType('bar')}>Barres</button>
+          </div>
+        </div>
         {range === 'custom' && <div className="stats-date-range">
           <label>Du<input type="date" value={startDate} max={endDate} onChange={event => setStartDate(event.target.value)} /></label>
           <label>Au<input type="date" value={endDate} min={startDate} onChange={event => setEndDate(event.target.value)} /></label>
         </div>}
       </div>
 
-      {range === '7' && <p className="hint">Les 7 dates sont toujours affichées. Les jours sans repas restent visibles avec « — » et ne sont pas assimilés à zéro.</p>}
-
-      <div className="stats-series-picker">
-        <div className="stats-control-title">Axe Y · Choisis les courbes à afficher</div>
-        <div className="stats-metric-options">
-          {METRICS.map(metric => <label className="stats-metric-option" key={metric.id}>
-            <input type="checkbox" checked={selected.includes(metric.id)} onChange={() => toggleMetric(metric.id)} />
-            <i style={{ background: metric.color }} />
-            {metric.label}
-          </label>)}
-        </div>
-      </div>
+      {range === '7' && <p className="hint stats-range-hint">Les jours sans repas restent visibles avec « — » et ne sont jamais assimilés à zéro.</p>}
 
       {grouping !== 'day' && <div className="stats-aggregation">
         <span>Calcul pour chaque période</span>
