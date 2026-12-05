@@ -18,7 +18,7 @@ interface ConversationRow {
   last_message: string | null;
   last_sender_id: string | null;
 }
-type MessageType = 'text'|'photo'|'video'|'voice'|'expired';
+type MessageType = 'text'|'photo'|'video'|'voice'|'file'|'expired';
 interface MessageRow {
   message_id: string;
   sender_id: string;
@@ -29,6 +29,7 @@ interface MessageRow {
   media_path: string | null;
   media_mime: string | null;
   media_size: number | null;
+  media_name: string | null;
   media_view_count: number;
   media_expires_at: string;
 }
@@ -55,14 +56,19 @@ function describeChatError(error: unknown): string {
   return [message, value?.details, value?.hint].filter(Boolean).join(' — ');
 }
 
-const fileExtension = (mime: string, type: 'photo'|'video'|'voice') => {
+const fileExtension = (mime: string, type: 'photo'|'video'|'voice'|'file') => {
   const normalized=mime.split(';')[0]?.toLowerCase()??'';
   const known:Record<string,string>={
     'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/heif':'heif',
     'video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm',
     'audio/mp4':'m4a','audio/webm':'webm','audio/ogg':'ogg','audio/aac':'aac','audio/mpeg':'mp3','audio/wav':'wav',
+    'application/pdf':'pdf','text/plain':'txt','text/csv':'csv','application/rtf':'rtf',
+    'application/msword':'doc','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx',
+    'application/vnd.ms-excel':'xls','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'xlsx',
+    'application/vnd.ms-powerpoint':'ppt','application/vnd.openxmlformats-officedocument.presentationml.presentation':'pptx',
+    'application/zip':'zip','application/x-zip-compressed':'zip','application/epub+zip':'epub',
   };
-  return known[normalized]??(type==='photo'?'jpg':type==='video'?'mp4':'m4a');
+  return known[normalized]??(type==='photo'?'jpg':type==='video'?'mp4':type==='voice'?'m4a':'bin');
 };
 
 export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:string)=>void}) {
@@ -87,10 +93,26 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const [videoPaused,setVideoPaused]=useState(false);
   const [recording,setRecording]=useState(false);
   const [recordingSeconds,setRecordingSeconds]=useState(0);
+  const [cameraRecording,setCameraRecording]=useState(false);
+  const [cameraRecordingSeconds,setCameraRecordingSeconds]=useState(0);
+  const [attachmentMenuOpen,setAttachmentMenuOpen]=useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const messageListRef=useRef<HTMLDivElement|null>(null);
-  const photoInputRef=useRef<HTMLInputElement|null>(null);
-  const videoInputRef=useRef<HTMLInputElement|null>(null);
+  const galleryInputRef=useRef<HTMLInputElement|null>(null);
+  const fileInputRef=useRef<HTMLInputElement|null>(null);
+  const cameraCaptureVideoRef=useRef<HTMLVideoElement|null>(null);
+  const cameraStreamRef=useRef<MediaStream|null>(null);
+  const cameraRecorderRef=useRef<MediaRecorder|null>(null);
+  const cameraChunksRef=useRef<BlobPart[]>([]);
+  const cameraChunkBytesRef=useRef(0);
+  const cameraHoldTimerRef=useRef<number|null>(null);
+  const cameraPointerActiveRef=useRef(false);
+  const cameraLongPressRef=useRef(false);
+  const cameraPendingActionRef=useRef<'photo'|'video-not-ready'|null>(null);
+  const cameraTooLargeRef=useRef(false);
+  const cameraCancelledRef=useRef(false);
+  const cameraMimeRef=useRef('video/mp4');
+  const cameraRecordingStartedAt=useRef(0);
   const recorderRef=useRef<MediaRecorder|null>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const voiceChunksRef=useRef<BlobPart[]>([]);
@@ -273,10 +295,26 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     return()=>window.clearInterval(id);
   },[recording]);
 
+  useEffect(()=>{
+    if(!cameraRecording)return;
+    const update=()=>{
+      const seconds=Math.max(0,Math.floor((Date.now()-cameraRecordingStartedAt.current)/1000));
+      setCameraRecordingSeconds(seconds);
+      if(seconds>=45&&cameraRecorderRef.current?.state==='recording')cameraRecorderRef.current.stop();
+    };
+    update();
+    const id=window.setInterval(update,500);
+    return()=>window.clearInterval(id);
+  },[cameraRecording]);
+
   useEffect(()=>()=> {
     const recorder=recorderRef.current;
     if(recorder&&recorder.state==='recording')recorder.stop();
     streamRef.current?.getTracks().forEach(track=>track.stop());
+    if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
+    cameraCancelledRef.current=true;
+    if(cameraRecorderRef.current?.state==='recording')cameraRecorderRef.current.stop();
+    cameraStreamRef.current?.getTracks().forEach(track=>track.stop());
   },[]);
 
   const activeConversation = useMemo(
@@ -394,22 +432,31 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     }
   };
 
-  const uploadMedia = async(file:File,type:'photo'|'video'|'voice')=>{
+  const uploadMedia = async(file:File,type:'photo'|'video'|'voice'|'file')=>{
     if(!client||!activeId||!userId||sending)return;
-    const mime=(file.type.split(';')[0]??'').toLowerCase();
-    const allowed:Record<string,string[]> = {
+    const mime=(file.type.split(';')[0]??'').toLowerCase()||(type==='file'?'application/octet-stream':'');
+    const allowed:Record<'photo'|'video'|'voice'|'file',string[]> = {
       photo:['image/jpeg','image/png','image/webp','image/heic','image/heif'],
       video:['video/mp4','video/quicktime','video/webm'],
       voice:['audio/mp4','audio/webm','audio/ogg','audio/aac','audio/mpeg','audio/wav'],
+      file:[
+        'application/pdf','text/plain','text/csv','application/rtf','application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/zip','application/x-zip-compressed','application/octet-stream','application/epub+zip',
+        'application/vnd.oasis.opendocument.text','application/vnd.oasis.opendocument.spreadsheet',
+        'application/vnd.oasis.opendocument.presentation'
+      ],
     };
-    const limits={photo:8*1024*1024,video:25*1024*1024,voice:10*1024*1024};
-    if(!allowed[type]?.includes(mime)){
-      setError(type==='photo'?'Choisis une photo JPG, PNG, WebP ou HEIC.':type==='video'?'Choisis une vidéo MP4, MOV ou WebM.':'Le format de cet enregistrement vocal n’est pas pris en charge.');
+    const limits={photo:8*1024*1024,video:25*1024*1024,voice:10*1024*1024,file:25*1024*1024};
+    const maxSize=limits[type];
+    if(!allowed[type].includes(mime)){
+      setError(type==='photo'?'Format photo non pris en charge.':type==='video'?'Format vidéo non pris en charge.':type==='voice'?'Format audio non pris en charge.':'Ce type de fichier n’est pas pris en charge.');
       return;
     }
-    const maxSize=type==='photo'?limits.photo:type==='video'?limits.video:limits.voice;
     if(file.size<1||file.size>maxSize){
-      setError(type==='photo'?'La photo doit peser 8 Mo maximum.':type==='video'?'La vidéo doit peser 25 Mo maximum.':'Le message vocal doit peser 10 Mo maximum.');
+      setError(type==='photo'?'La photo doit peser 8 Mo maximum.':type==='video'?'La vidéo doit peser 25 Mo maximum.':type==='voice'?'Le message vocal doit peser 10 Mo maximum.':'Le fichier doit peser 25 Mo maximum.');
       return;
     }
     setSending(true);setError('');setNotice('');
@@ -423,22 +470,221 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
         p_media_path:path,
         p_media_mime:mime,
         p_media_size:file.size,
+        p_media_name:file.name||('piece-jointe.'+fileExtension(mime,type)),
       });
       if(messageError){
         await client.storage.from('nutri-chat-media').remove([path]);
         throw messageError;
       }
       if(type==='voice')setNotice('Message vocal envoyé.');
+      if(type==='file')setNotice('Pièce jointe envoyée.');
+      setAttachmentMenuOpen(false);
       await Promise.all([loadMessages(activeId),loadConversations()]);
     }catch(e){setError(describeChatError(e));}
     finally{setSending(false);}
   };
 
-  const onMediaFileSelected=(event:React.ChangeEvent<HTMLInputElement>,type:'photo'|'video')=>{
+  const onGalleryFileSelected=(event:React.ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];
     event.target.value='';
-    if(file)void uploadMedia(file,type);
+    if(!file)return;
+    if(file.type.startsWith('video/'))void uploadMedia(file,'video');
+    else void uploadMedia(file,'photo');
   };
+
+  const onGenericFileSelected=(event:React.ChangeEvent<HTMLInputElement>)=>{
+    const file=event.target.files?.[0];
+    event.target.value='';
+    if(file)void uploadMedia(file,'file');
+  };
+
+  const releaseCameraStream=()=>{
+    cameraStreamRef.current?.getTracks().forEach(track=>track.stop());
+    cameraStreamRef.current=null;
+    const video=cameraCaptureVideoRef.current;
+    if(video)video.srcObject=null;
+  };
+
+  const prepareCameraStream=async()=>{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('La caméra n’est pas disponible dans ce navigateur.');
+    let stream=cameraStreamRef.current;
+    if(!stream){
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      cameraStreamRef.current=stream;
+    }
+    const video=cameraCaptureVideoRef.current;
+    if(!video)throw new Error('Impossible d’initialiser l’aperçu caméra.');
+    if(video.srcObject!==stream)video.srcObject=stream;
+    video.muted=true;
+    video.playsInline=true;
+    if(video.readyState<2||video.videoWidth===0){
+      await new Promise<void>((resolve,reject)=>{
+        const ready=()=>{video.removeEventListener('loadeddata',ready);video.removeEventListener('error',failed);resolve();};
+        const failed=()=>{video.removeEventListener('loadeddata',ready);video.removeEventListener('error',failed);reject(new Error('La caméra n’a pas fourni d’image.'));};
+        video.addEventListener('loadeddata',ready,{once:true});
+        video.addEventListener('error',failed,{once:true});
+      });
+    }
+    await video.play();
+    return stream;
+  };
+
+  const takeCameraPhoto=async()=>{
+    const video=cameraCaptureVideoRef.current;
+    if(!video||video.videoWidth===0||video.videoHeight===0){
+      releaseCameraStream();
+      setError('La caméra n’a pas fourni d’image. Réessaie.');
+      return;
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=video.videoWidth;
+    canvas.height=video.videoHeight;
+    const context=canvas.getContext('2d');
+    if(!context){
+      releaseCameraStream();
+      setError('Impossible de préparer la photo.');
+      return;
+    }
+    context.drawImage(video,0,0,canvas.width,canvas.height);
+    const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.88));
+    releaseCameraStream();
+    if(!blob){setError('La capture photo a échoué.');return;}
+    const file=new File([blob],'photo.jpg',{type:'image/jpeg'});
+    await uploadMedia(file,'photo');
+  };
+
+  const startCameraVideoRecording=()=>{
+    const stream=cameraStreamRef.current;
+    if(!stream||cameraRecorderRef.current?.state==='recording')return;
+    if(typeof MediaRecorder==='undefined'){
+      setError('Cet appareil ne permet pas l’enregistrement vidéo depuis la caméra. Utilise la galerie.');
+      releaseCameraStream();
+      return;
+    }
+    const choices=['video/mp4','video/webm;codecs=vp8','video/webm'];
+    const selected=choices.find(type=>MediaRecorder.isTypeSupported(type));
+    try{
+      const recorder=selected?new MediaRecorder(stream,{mimeType:selected}):new MediaRecorder(stream);
+      cameraRecorderRef.current=recorder;
+      cameraChunksRef.current=[];
+      cameraChunkBytesRef.current=0;
+      cameraTooLargeRef.current=false;
+      cameraCancelledRef.current=false;
+      cameraMimeRef.current=recorder.mimeType||selected||'video/mp4';
+      recorder.ondataavailable=event=>{
+        if(event.data.size>0){
+          cameraChunksRef.current.push(event.data);
+          cameraChunkBytesRef.current+=event.data.size;
+          if(cameraChunkBytesRef.current>25*1024*1024&&recorder.state==='recording'){
+            cameraTooLargeRef.current=true;
+            recorder.stop();
+          }
+        }
+      };
+      recorder.onstop=()=>{
+        const mime=(recorder.mimeType||cameraMimeRef.current).split(';')[0]||'video/mp4';
+        const blob=new Blob(cameraChunksRef.current,{type:mime});
+        cameraChunksRef.current=[];
+        cameraRecorderRef.current=null;
+        releaseCameraStream();
+        setCameraRecording(false);
+        setCameraRecordingSeconds(0);
+        if(cameraCancelledRef.current)return;
+        if(cameraTooLargeRef.current||blob.size>25*1024*1024){
+          setError('La vidéo dépasse 25 Mo. Fais un enregistrement plus court.');
+          return;
+        }
+        if(blob.size<1000){
+          setError('La vidéo est trop courte. Maintiens le bouton un peu plus longtemps.');
+          return;
+        }
+        const file=new File([blob],'video.'+fileExtension(mime,'video'),{type:mime});
+        void uploadMedia(file,'video');
+      };
+      recorder.onerror=()=>{
+        setError('L’enregistrement vidéo a échoué.');
+        setCameraRecording(false);
+        cameraRecorderRef.current=null;
+        releaseCameraStream();
+      };
+      cameraRecordingStartedAt.current=Date.now();
+      setCameraRecordingSeconds(0);
+      setCameraRecording(true);
+      recorder.start(250);
+    }catch(e){
+      releaseCameraStream();
+      setError(e instanceof Error?e.message:'Impossible de démarrer la vidéo.');
+    }
+  };
+
+  const startCameraPress=(event:React.PointerEvent<HTMLButtonElement>)=>{
+    if(sending||recording||cameraRecording)return;
+    if(event.pointerType==='mouse'&&event.button!==0)return;
+    event.preventDefault();
+    cameraPointerActiveRef.current=true;
+    cameraLongPressRef.current=false;
+    cameraPendingActionRef.current=null;
+    cameraCancelledRef.current=false;
+    try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
+    if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
+    cameraHoldTimerRef.current=window.setTimeout(()=>{
+      cameraLongPressRef.current=true;
+      if(cameraStreamRef.current)startCameraVideoRecording();
+    },420);
+    void prepareCameraStream().then(()=>{
+      if(cameraPendingActionRef.current==='photo'){
+        cameraPendingActionRef.current=null;
+        void takeCameraPhoto();
+      }else if(cameraPendingActionRef.current==='video-not-ready'){
+        cameraPendingActionRef.current=null;
+        releaseCameraStream();
+        setError('Pour filmer, attends que la caméra soit prête puis maintiens le bouton.');
+      }else if(cameraPointerActiveRef.current&&cameraLongPressRef.current){
+        startCameraVideoRecording();
+      }
+    }).catch(e=>{
+      cameraPointerActiveRef.current=false;
+      if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
+      cameraHoldTimerRef.current=null;
+      releaseCameraStream();
+      setError(e instanceof Error?e.message:'Impossible d’accéder à la caméra.');
+    });
+  };
+
+  const finishCameraPress=()=>{
+    if(!cameraPointerActiveRef.current)return;
+    cameraPointerActiveRef.current=false;
+    if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
+    cameraHoldTimerRef.current=null;
+    if(cameraRecorderRef.current?.state==='recording'){
+      cameraRecorderRef.current.stop();
+      return;
+    }
+    if(cameraLongPressRef.current){
+      if(cameraStreamRef.current){
+        releaseCameraStream();
+        setError('La caméra était encore en cours d’ouverture. Maintiens à nouveau pour filmer.');
+      }else{
+        cameraPendingActionRef.current='video-not-ready';
+      }
+      return;
+    }
+    if(cameraStreamRef.current){
+      void takeCameraPhoto();
+    }else{
+      cameraPendingActionRef.current='photo';
+    }
+  };
+
+  const cancelCameraPress=()=>{
+    cameraPointerActiveRef.current=false;
+    cameraCancelledRef.current=true;
+    if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
+    cameraHoldTimerRef.current=null;
+    if(cameraRecorderRef.current?.state==='recording')cameraRecorderRef.current.stop();
+    else releaseCameraStream();
+  };
+
 
   const toggleVoiceRecording=async()=>{
     if(recording){
@@ -479,6 +725,17 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       const {data,error:signError}=await client.storage.from('nutri-chat-media').createSignedUrl(message.media_path,3600);
       if(signError)throw signError;
       if(data?.signedUrl)setVoiceUrls(current=>({...current,[message.message_id]:data.signedUrl}));
+    }catch(e){setError(describeChatError(e));}
+  };
+
+  const downloadChatFile=async(message:MessageRow)=>{
+    if(!client||!message.media_path)return;
+    try{
+      const {data,error:signError}=await client.storage.from('nutri-chat-media')
+        .createSignedUrl(message.media_path,300,{download:message.media_name||true});
+      if(signError)throw signError;
+      if(!data?.signedUrl)throw new Error('Impossible de préparer le téléchargement.');
+      window.open(data.signedUrl,'_blank','noopener,noreferrer');
     }catch(e){setError(describeChatError(e));}
   };
 
@@ -565,14 +822,21 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
                 {message.message_type==='text'&&<p>{message.body}</p>}
                 {ephemeral&&<div className="chat-media-message">
                   <span>{message.message_type==='photo'?'📷 Photo':'▶ Vidéo'}</span>
-                  {expired
-                    ?<small className="chat-media-status">Média expiré</small>
-                    :message.media_view_count>=2
-                      ?<small className="chat-media-status">Deux lectures utilisées</small>
-                      :<button type="button" className="chat-media-open-button" onClick={()=>void openEphemeralMedia(message)} disabled={sending}>
-                        {message.media_view_count===0?'Ouvrir une fois':'Revoir une fois'}
-                      </button>}
-                  <small className="chat-media-expiry">Disponible 5 min après l’envoi · 2 lectures max.</small>
+                  {own
+                    ?<small className="chat-media-status">Envoyé · seul le destinataire peut ouvrir ce média</small>
+                    :expired
+                      ?<small className="chat-media-status">Média expiré</small>
+                      :message.media_view_count>=2
+                        ?<small className="chat-media-status">Deux lectures utilisées</small>
+                        :<button type="button" className="chat-media-open-button" onClick={()=>void openEphemeralMedia(message)} disabled={sending}>
+                          {message.media_view_count===0?'Ouvrir':'Revoir une dernière fois'}
+                        </button>}
+                  <small className="chat-media-expiry">5 minutes · 2 lectures maximum</small>
+                </div>}
+                {message.message_type==='file'&&<div className="chat-file-message">
+                  <span className="chat-file-icon">▤</span>
+                  <div className="chat-file-copy"><strong>{message.media_name||'Fichier joint'}</strong><small>{message.media_size?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(message.media_size/1024)+' Ko':'Pièce jointe'}</small></div>
+                  <button type="button" className="chat-file-download" onClick={()=>void downloadChatFile(message)} aria-label={'Télécharger '+(message.media_name||'le fichier')}>Télécharger</button>
                 </div>}
                 {message.message_type==='voice'&&<div className="chat-voice-message">
                   <span>🎙 Message vocal</span>
@@ -586,18 +850,40 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
             })}
             <div ref={endRef}/>
           </div>
+          <video ref={cameraCaptureVideoRef} className="chat-camera-source" muted playsInline autoPlay aria-hidden="true"/>
+          {attachmentMenuOpen&&<div className="chat-attachment-menu" role="group" aria-label="Options de pièce jointe">
+            <button type="button" onClick={()=>{setAttachmentMenuOpen(false);galleryInputRef.current?.click();}}>
+              <span>▧</span><span><strong>Photos et vidéos</strong><small>Choisir dans la galerie</small></span>
+            </button>
+            <button type="button" onClick={()=>{setAttachmentMenuOpen(false);fileInputRef.current?.click();}}>
+              <span>＋</span><span><strong>Joindre un fichier</strong><small>PDF, documents, tableaux, archives…</small></span>
+            </button>
+          </div>}
           <form className="chat-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}>
-            <input ref={photoInputRef} className="chat-hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={event=>onMediaFileSelected(event,'photo')}/>
-            <input ref={videoInputRef} className="chat-hidden-file" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={event=>onMediaFileSelected(event,'video')}/>
+            <input ref={galleryInputRef} className="chat-hidden-file" type="file" accept="image/*,video/*" onChange={onGalleryFileSelected}/>
+            <input ref={fileInputRef} className="chat-hidden-file" type="file" accept=".pdf,.txt,.csv,.rtf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.epub,.odt,.ods,.odp,application/octet-stream" onChange={onGenericFileSelected}/>
             <div className="chat-attachment-tools">
-              <button type="button" className="chat-tool-button" onClick={()=>photoInputRef.current?.click()} disabled={sending||recording} aria-label="Envoyer une photo" title="Photo">▧</button>
-              <button type="button" className="chat-tool-button" onClick={()=>videoInputRef.current?.click()} disabled={sending||recording} aria-label="Envoyer une vidéo" title="Vidéo">▶</button>
-              <button type="button" className={recording?'chat-tool-button recording':'chat-tool-button'} onClick={()=>void toggleVoiceRecording()} disabled={sending} aria-label={recording?'Arrêter le message vocal':'Enregistrer un message vocal'} title={recording?'Arrêter le vocal':'Message vocal'}>{recording?'■':'🎙'}</button>
+              <button
+                type="button"
+                className={cameraRecording?'chat-camera-button is-recording':'chat-camera-button'}
+                onPointerDown={startCameraPress}
+                onPointerUp={finishCameraPress}
+                onPointerCancel={cancelCameraPress}
+                onContextMenu={event=>event.preventDefault()}
+                disabled={sending||recording}
+                aria-label="Appui court : prendre une photo. Maintenir : enregistrer une vidéo."
+                title="Appui court : photo · Maintenir : vidéo"
+              >
+                <span className="chat-camera-symbol">{cameraRecording?'■':'●'}</span>
+                <span className="chat-camera-label">{cameraRecording?'Vidéo '+cameraRecordingSeconds+' s':'Caméra'}</span>
+              </button>
+              <button type="button" className={attachmentMenuOpen?'chat-tool-button is-active':'chat-tool-button'} onClick={()=>setAttachmentMenuOpen(value=>!value)} disabled={sending||recording||cameraRecording} aria-label="Joindre une photo de la galerie ou un fichier" aria-expanded={attachmentMenuOpen} title="Joindre">＋</button>
+              <button type="button" className={recording?'chat-tool-button recording':'chat-tool-button'} onClick={()=>void toggleVoiceRecording()} disabled={sending||cameraRecording} aria-label={recording?'Arrêter le message vocal':'Enregistrer un message vocal'} title={recording?'Arrêter le vocal':'Message vocal'}>{recording?'■':'🎙'}</button>
             </div>
-            <textarea value={messageDraft} onChange={event => setMessageDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void sendMessage();}}} maxLength={3000} rows={1} placeholder={recording?'Enregistrement vocal…':'Écrire un message…'} aria-label="Ton message" enterKeyHint="send"/>
+            <textarea value={messageDraft} onChange={event => setMessageDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void sendMessage();}}} maxLength={3000} rows={1} placeholder={recording?'Enregistrement vocal…':cameraRecording?'Enregistrement vidéo…':'Écrire un message…'} aria-label="Ton message" enterKeyHint="send"/>
             {recording
               ?<span className="chat-recording-timer">{recordingSeconds}s</span>
-              :<button type="submit" className="primary-button chat-send-button" disabled={sending || !messageDraft.trim()} aria-label="Envoyer le message" title="Envoyer">{sending?'…':'➤'}</button>}
+              :<button type="submit" className="primary-button chat-send-button" disabled={sending || !messageDraft.trim() || cameraRecording} aria-label="Envoyer le message" title="Envoyer">{sending?'…':'➤'}</button>}
           </form>
         </div>
       ) : (
@@ -638,19 +924,31 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
                 const title = conversation.conversation_type === 'group'
                   ? conversation.title ?? 'Groupe'
                   : direct?.pseudonym ?? 'Conversation';
-                return <div className="conversation-list-row" key={conversation.conversation_id}>
-                  <button type="button" className="conversation-open-avatar" onClick={()=>setActiveId(conversation.conversation_id)} aria-label="Ouvrir la conversation">
+                return <div
+                  className="conversation-list-row"
+                  key={conversation.conversation_id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={'Ouvrir la conversation '+title}
+                  onClick={()=>setActiveId(conversation.conversation_id)}
+                  onKeyDown={event=>{
+                    if(event.target!==event.currentTarget)return;
+                    if(event.key==='Enter'||event.key===' '){event.preventDefault();setActiveId(conversation.conversation_id);}
+                  }}
+                >
+                  <span className="conversation-open-avatar" aria-hidden="true">
                     <span className={conversation.conversation_type === 'group' ? 'conversation-avatar group' : 'conversation-avatar'}>
                       {conversation.conversation_type === 'group' ? '♧' : (title.slice(0, 1).toUpperCase() || 'N')}
                     </span>
-                  </button>
+                  </span>
                   <span className="conversation-list-copy">
                     {direct
-                      ?<button type="button" className="profile-link-button" onClick={()=>onOpenProfile?.(direct.account_id)}>{title}</button>
+                      ?<button type="button" className="profile-link-button" onClick={event=>{event.stopPropagation();onOpenProfile?.(direct.account_id);}} onKeyDown={event=>event.stopPropagation()}>{title}</button>
                       :<strong>{title}</strong>}
-                    <button type="button" className="conversation-preview-button" onClick={()=>setActiveId(conversation.conversation_id)}>{conversation.last_message ?? 'Aucun message pour le moment'}</button>
+                    <span className="conversation-preview-button">{conversation.last_message ?? 'Aucun message pour le moment'}</span>
                   </span>
                   <time>{dateTime(conversation.last_message_at)}</time>
+                  <span className="conversation-row-chevron" aria-hidden="true">›</span>
                 </div>;
               })}
             </div>}
