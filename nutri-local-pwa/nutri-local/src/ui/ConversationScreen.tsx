@@ -375,18 +375,19 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
 
   const uploadMedia = async(file:File,type:'photo'|'video'|'voice')=>{
     if(!client||!activeId||!userId||sending)return;
-    const mime=file.type.split(';')[0].toLowerCase();
+    const mime=(file.type.split(';')[0]??'').toLowerCase();
     const allowed:Record<string,string[]> = {
       photo:['image/jpeg','image/png','image/webp','image/heic','image/heif'],
       video:['video/mp4','video/quicktime','video/webm'],
       voice:['audio/mp4','audio/webm','audio/ogg','audio/aac','audio/mpeg','audio/wav'],
     };
     const limits={photo:8*1024*1024,video:25*1024*1024,voice:10*1024*1024};
-    if(!allowed[type].includes(mime)){
+    if(!allowed[type]?.includes(mime)){
       setError(type==='photo'?'Choisis une photo JPG, PNG, WebP ou HEIC.':type==='video'?'Choisis une vidéo MP4, MOV ou WebM.':'Le format de cet enregistrement vocal n’est pas pris en charge.');
       return;
     }
-    if(file.size<1||file.size>limits[type]){
+    const maxSize=type==='photo'?limits.photo:type==='video'?limits.video:limits.voice;
+    if(file.size<1||file.size>maxSize){
       setError(type==='photo'?'La photo doit peser 8 Mo maximum.':type==='video'?'La vidéo doit peser 25 Mo maximum.':'Le message vocal doit peser 10 Mo maximum.');
       return;
     }
@@ -438,7 +439,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       recorder.onstop=()=>{
         stream.getTracks().forEach(track=>track.stop());
         streamRef.current=null;recorderRef.current=null;setRecording(false);setRecordingSeconds(0);
-        const mime=(recorder.mimeType||voiceMimeRef.current).split(';')[0];
+        const mime=((recorder.mimeType||voiceMimeRef.current).split(';')[0]??'audio/mp4');
         const blob=new Blob(voiceChunksRef.current,{type:mime});
         voiceChunksRef.current=[];
         if(blob.size<1000){setError('Message vocal trop court. Maintiens le micro un peu plus longtemps.');return;}
