@@ -1547,7 +1547,7 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
 
 /* Barre d'écriture : caméra, pièces jointes, vocal, texte, envoyer. */
 .conversation-screen.is-chat-active .chat-composer{
-  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px;
+  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:7px;
   padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));
 }
 .chat-attachment-tools{display:flex;align-items:center;gap:5px;flex:none}
@@ -1575,6 +1575,7 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
 .chat-recording-timer{align-self:center;min-width:40px;color:var(--danger);font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
 .chat-camera-source{position:fixed;left:-10000px;top:-10000px;width:2px;height:2px;opacity:0;pointer-events:none}
 .chat-hidden-file{display:none!important}
+.chat-window{position:relative}
 .chat-attachment-menu{
   position:absolute;z-index:12;left:8px;bottom:calc(100% + 8px);width:min(310px,calc(100vw - 32px));
   display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid var(--line);
