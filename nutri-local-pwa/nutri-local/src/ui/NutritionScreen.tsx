@@ -36,7 +36,6 @@ const totals = (items: LogRow[]): Nutrition => {
 };
 const fromFood = (food: FoodRow): Nutrition => ({kcal:food.kcal_100,protein:food.protein_100,carbs:food.carbs_100,fat:food.fat_100,fiber:food.fiber_100});
 const blankN = () => ({kcal:'',protein:'',carbs:'',fat:'',fiber:''});
-const OFF_QUICK_SEARCHES = ['Skyr', 'Fromage blanc', 'Whey', 'Flocons d’avoine', 'Barre protéinée', 'Lait végétal'];
 const normalizeName = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
 interface CiqualFood { c:string; n:string; g:string|null; k:number|null; p:number|null; h:number|null; l:number|null; f:number|null; s:number|null; sf:number|null; sa:number|null; ca:number|null; fe:number|null; na:number|null; }
 
@@ -81,12 +80,6 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const [ciqualQuery,setCiqualQuery]=useState('');
   const [ciqualError,setCiqualError]=useState('');
   const [offQuery,setOffQuery]=useState('');
-  const [recentOffSearches,setRecentOffSearches]=useState<string[]>(()=>{
-    try {
-      const parsed=JSON.parse(localStorage.getItem('nutri-off-recent-searches:'+rt.db.name)??'[]');
-      return Array.isArray(parsed)?parsed.filter((value):value is string=>typeof value==='string').slice(0,5):[];
-    } catch { return []; }
-  });
   const [offProducts,setOffProducts]=useState<OffProduct[]>([]);
   const [offError,setOffError]=useState('');
   const [offLoading,setOffLoading]=useState(false);
@@ -100,7 +93,6 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const [draftProduct,setDraftProduct]=useState<OffProduct|null>(null);
   const cloudState = useSyncExternalStore(cloudSyncStatus.subscribe, cloudSyncStatus.getSnapshot);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('nutri-theme',theme);}catch{}},[theme]);
-  useEffect(()=>{try{localStorage.setItem('nutri-off-recent-searches:'+rt.db.name,JSON.stringify(recentOffSearches));}catch{}},[recentOffSearches,rt.db.name]);
   const shareMeal=(cat:CategoryRow, group:LogRow[], n:Nutrition)=>{
     const lines=group.map(item=>`• ${item.snap_name} — ${f(item.quantity,0)} g`).join('\\n');
     const content=`Mon repas · ${cat.name}\\n${lines}\\n\\n${f(n.kcal)} kcal · Protéines ${f(n.protein,1)} g · Glucides ${f(n.carbs,1)} g · Lipides ${f(n.fat,1)} g`;
@@ -193,16 +185,10 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const addCiqualFood = (item:CiqualFood) => void run(async()=>{
     await saveIngredient(rt.writer,{name:item.n,basis:'g',nutrition:{kcal:item.k,protein:item.p,carbs:item.h,fat:item.l,fiber:item.f},origin:'reference_copy',originRef:'ciqual:'+item.c,notes:'Source : Anses, Table Ciqual 2025 (DOI 10.57745/RDMHWY). Valeurs pour 100 g.'});
   });
-  const runOffSearch = async (requestedQuery=offQuery) => {
-    const term=requestedQuery.trim().replace(/\s+/g,' ');
-    if(term.length<3){setOffError('Saisis au moins 3 caractères.');return;}
-    setOffQuery(term);
+  const runOffSearch = async () => {
+    if(offQuery.trim().length<3){setOffError('Saisis au moins 3 caractères.');return;}
     setOffLoading(true);setOffError('');setOffProducts([]);
-    try {
-      const products=await searchOpenFoodFacts(term);
-      setOffProducts(products);
-      setRecentOffSearches(current=>[term,...current.filter(item=>item.toLocaleLowerCase('fr')!==term.toLocaleLowerCase('fr'))].slice(0,5));
-    }
+    try { setOffProducts(await searchOpenFoodFacts(offQuery)); }
     catch(e){setOffError(e instanceof Error?e.message:String(e));}
     finally {setOffLoading(false);}
   };
@@ -332,18 +318,6 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
                   <input type="search" value={offQuery} onChange={e=>{setOffQuery(e.target.value);setOffProducts([]);setOffError("");}} placeholder="Ex. skyr, Danone, whey…" />
                   <button type="submit" className="secondary-button" disabled={offLoading||offQuery.trim().length<3}>{offLoading?'Recherche…':'Rechercher'}</button>
                 </form>
-                <div className="off-search-shortcuts">
-                  <div className="off-shortcut-heading"><strong>Suggestions de recherche</strong><span>Recherche lancée uniquement au clic</span></div>
-                  <div className="off-search-chips">
-                    {OFF_QUICK_SEARCHES.map(term=><button type="button" key={term} disabled={offLoading} onClick={()=>void runOffSearch(term)}>{term}</button>)}
-                  </div>
-                </div>
-                {recentOffSearches.length>0&&<div className="off-search-shortcuts">
-                  <div className="off-shortcut-heading"><strong>Recherches récentes</strong><button type="button" onClick={()=>setRecentOffSearches([])}>Effacer</button></div>
-                  <div className="off-search-chips recent">
-                    {recentOffSearches.map(term=><button type="button" key={term} disabled={offLoading} onClick={()=>void runOffSearch(term)}>↻ {term}</button>)}
-                  </div>
-                </div>}
                 {offError&&<p className="search-error">{offError}</p>}
                 {offProducts.length>0&&<div className="food-list">
                   {offProducts.map(product=>{
