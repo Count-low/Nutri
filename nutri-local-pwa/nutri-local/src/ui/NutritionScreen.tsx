@@ -195,7 +195,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
     await saveIngredient(rt.writer,{name:item.n,basis:'g',nutrition:{kcal:item.k,protein:item.p,carbs:item.h,fat:item.l,fiber:item.f},origin:'reference_copy',originRef:'ciqual:'+item.c,notes:'Source : Anses, Table Ciqual 2025 (DOI 10.57745/RDMHWY). Valeurs pour 100 g.'});
   });
   const runOffSearch = async (requestedQuery=offQuery) => {
-    const term=requestedQuery.trim().replace(/\\s+/g,' ');
+    const term=requestedQuery.trim().replace(/\s+/g,' ');
     if(term.length<3){setOffError('Saisis au moins 3 caractères.');return;}
     setOffQuery(term);
     setOffLoading(true);setOffError('');setOffProducts([]);
