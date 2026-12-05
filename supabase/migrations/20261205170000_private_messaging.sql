@@ -209,6 +209,15 @@ begin
     raise exception 'Un des comptes sélectionnés n’est pas disponible.';
   end if;
 
+  -- Do not create a shared group between two members who have blocked one another.
+  select count(*) into blocked_count
+  from public.nutri_social_blocks b
+  where b.blocker_id = any(selected_ids)
+    and b.blocked_id = any(selected_ids);
+  if blocked_count > 0 then
+    raise exception 'Le groupe ne peut pas réunir des comptes qui se sont bloqués.';
+  end if;
+
   insert into public.nutri_conversations (conversation_type, title, created_by)
   values ('group', btrim(p_title), current_user_id)
   returning id into conversation_id;
