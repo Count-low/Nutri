@@ -5,7 +5,7 @@ alter table public.profiles
   add column if not exists avatar_path text,
   add column if not exists wall_color text not null default '#285b43';
 
-do $$
+do $profile$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -27,7 +27,7 @@ begin
       check (wall_color ~ '^#[0-9A-Fa-f]{6}$');
   end if;
 end;
-$;
+$profile$;
 
 -- Private bucket: signed URLs are created only after the account has authenticated.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
