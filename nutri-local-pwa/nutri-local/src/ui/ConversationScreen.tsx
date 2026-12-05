@@ -92,6 +92,21 @@ export function ConversationScreen() {
   }, [client, loadConversations]);
 
   useEffect(() => {
+    if (!client || !userId) return;
+    const channel = client.channel('nutri-conversation-members-' + userId)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'nutri_conversation_members',
+        filter: 'user_id=eq.' + userId,
+      }, () => {
+        void loadConversations().catch(e => setError(e instanceof Error ? e.message : String(e)));
+      })
+      .subscribe();
+    return () => { void client.removeChannel(channel); };
+  }, [client, userId, loadConversations]);
+
+  useEffect(() => {
     let cancelled = false;
     if (!activeId) {
       setMessages([]);
@@ -105,8 +120,26 @@ export function ConversationScreen() {
       }
     };
     void load();
-    return () => { cancelled = true; };
-  }, [activeId, loadMessages]);
+    const channel = client?.channel('nutri-messages-' + activeId)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'nutri_messages',
+        filter: 'conversation_id=eq.' + activeId,
+      }, () => {
+        void loadMessages(activeId).catch(e => {
+          if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        });
+        void loadConversations().catch(e => {
+          if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        });
+      })
+      .subscribe();
+    return () => {
+      cancelled = true;
+      if (channel && client) void client.removeChannel(channel);
+    };
+  }, [activeId, client, loadMessages, loadConversations]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
