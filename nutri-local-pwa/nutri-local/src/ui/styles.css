@@ -352,7 +352,7 @@ button,input,select,textarea{font-family:inherit}button{transition:background .1
 .social-invite-form>label,.social-compose-card>label{display:block;color:#cbd6ce;font-size:11px;font-weight:700;margin-bottom:7px}
 .social-invite-form>div{display:flex;gap:8px}
 .social-invite-form input,.social-compose-card select,.social-compose-card textarea,.social-comment-form input{width:100%;min-width:0;min-height:43px;padding:10px 12px;border:1px solid #354239;border-radius:11px;background:#101611;color:var(--fg);font:inherit;font-size:14px}
-.social-invite-form input{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase}
+.social-invite-form input{font-family:inherit;letter-spacing:normal;text-transform:none}
 .social-invite-form .primary-button{flex:none}
 .social-compose-card select{margin-bottom:13px}
 .social-compose-card textarea{min-height:100px;resize:vertical;line-height:1.5;margin:0 0 13px}
