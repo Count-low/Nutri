@@ -106,30 +106,42 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
         const {data:userData,error:userError}=await client.auth.getUser();
         if(userError||!userData.user) throw new Error('Reconnecte-toi pour afficher ton profil.');
         const id=userData.user.id;
-        const [postResult,friendResult,profileResult]=await Promise.all([
+        setUserId(id);
+        const [postResult,friendResult]=await Promise.all([
           client.from('nutri_social_posts').select('id,post_type,content,image_path,created_at').eq('user_id',id).order('created_at',{ascending:false}).limit(60),
           client.rpc('get_nutri_social_friends'),
-          client.from('profiles').select('avatar_path,wall_color').eq('user_id',id).maybeSingle(),
         ]);
         if(postResult.error) throw postResult.error;
         if(friendResult.error) throw friendResult.error;
-        if(profileResult.error) throw profileResult.error;
-        const nextAvatarPath=(profileResult.data?.avatar_path as string|null)??null;
-        const nextWallColor=(profileResult.data?.wall_color as string|null)??DEFAULT_WALL_COLOR;
-        setAvatarPath(nextAvatarPath);
-        setWallColor(/^#[0-9A-Fa-f]{6}$/.test(nextWallColor)?nextWallColor:DEFAULT_WALL_COLOR);
-        setSavedWallColor(/^#[0-9A-Fa-f]{6}$/.test(nextWallColor)?nextWallColor:DEFAULT_WALL_COLOR);
-        if(nextAvatarPath){
-          const {data:avatarData}=await client.storage.from('nutri-profile-assets').createSignedUrl(nextAvatarPath,3600);
-          setAvatarUrl(avatarData?.signedUrl??null);
-        }else setAvatarUrl(null);
         const rows=(postResult.data??[]) as OwnPost[];
         const enriched=await Promise.all(rows.map(async post=>{
           if(!post.image_path)return post;
           const {data}=await client.storage.from('nutri-social').createSignedUrl(post.image_path,600);
           return {...post,image_url:data?.signedUrl??null};
         }));
-        if(!cancelled){setUserId(id);setPosts(enriched);setFriends(Array.isArray(friendResult.data)?friendResult.data.length:0);setError('');}
+        if(cancelled)return;
+        setPosts(enriched);
+        setFriends(Array.isArray(friendResult.data)?friendResult.data.length:0);
+        setError('');
+
+        // La lecture des options de personnalisation est indépendante du compteur
+        // d'amis : une migration de profil manquante ne doit pas casser le profil.
+        const {data:profileData,error:profileError}=await client
+          .from('profiles').select('avatar_path,wall_color').eq('user_id',id).maybeSingle();
+        if(profileError){
+          setProfileNotice('Pour activer la photo et la couleur du profil, applique la migration de personnalisation dans Supabase.');
+          return;
+        }
+        const nextAvatarPath=(profileData?.avatar_path as string|null)??null;
+        const nextWallColor=(profileData?.wall_color as string|null)??DEFAULT_WALL_COLOR;
+        setAvatarPath(nextAvatarPath);
+        const safeWallColor=/^#[0-9A-Fa-f]{6}$/.test(nextWallColor)?nextWallColor:DEFAULT_WALL_COLOR;
+        setWallColor(safeWallColor);
+        setSavedWallColor(safeWallColor);
+        if(nextAvatarPath){
+          const {data:avatarData}=await client.storage.from('nutri-profile-assets').createSignedUrl(nextAvatarPath,3600);
+          if(!cancelled)setAvatarUrl(avatarData?.signedUrl??null);
+        }else if(!cancelled)setAvatarUrl(null);
       }catch(e){if(!cancelled)setError(e instanceof Error?e.message:String(e));}
       finally{if(!cancelled)setLoading(false);}
     };
@@ -145,8 +157,13 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
     setSavingProfile(true);setError('');setProfileNotice('');
     const value=draft.trim().slice(0,150);
     try{
-      const {error:saveError}=await supabase.from('profiles').update({wall_color:wallColor}).eq('user_id',userId);
-      if(saveError)throw saveError;
+      const {data:savedProfile,error:saveError}=await supabase.from('profiles')
+        .update({wall_color:wallColor})
+        .eq('user_id',userId)
+        .select('user_id')
+        .maybeSingle();
+      if(saveError)throw new Error('Impossible d’enregistrer la couleur. Vérifie que la migration de personnalisation a été exécutée dans Supabase. Détail : '+saveError.message);
+      if(!savedProfile)throw new Error('Le profil n’a pas été mis à jour. Actualise la page puis réessaie.');
       setBio(value);
       try{localStorage.setItem('nutri-profile-bio:'+userId,value);}catch{}
       setSavedWallColor(wallColor);
@@ -169,8 +186,13 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
       uploadedPath=path;
       const {data:signedData,error:signedError}=await supabase.storage.from('nutri-profile-assets').createSignedUrl(path,3600);
       if(signedError)throw signedError;
-      const {error:updateError}=await supabase.from('profiles').update({avatar_path:path}).eq('user_id',userId);
-      if(updateError)throw updateError;
+      const {data:avatarProfile,error:updateError}=await supabase.from('profiles')
+        .update({avatar_path:path})
+        .eq('user_id',userId)
+        .select('user_id')
+        .maybeSingle();
+      if(updateError)throw new Error('Impossible d’enregistrer la photo. Vérifie que la migration de personnalisation a été exécutée dans Supabase. Détail : '+updateError.message);
+      if(!avatarProfile)throw new Error('Le profil n’a pas été mis à jour. Actualise la page puis réessaie.');
       if(avatarPath&&avatarPath!==path) await supabase.storage.from('nutri-profile-assets').remove([avatarPath]);
       setAvatarPath(path);setAvatarUrl(signedData.signedUrl);setAvatarFile(null);setAvatarZoom(1);
       setProfileNotice('Ta photo de profil a été mise à jour.');
