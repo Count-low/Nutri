@@ -4,7 +4,10 @@ import { supabase } from '../data/supabaseClient.ts';
 interface SocialProfile {
   account_id: string;
   pseudonym: string;
-  friend_code: string;
+}
+interface FriendSearchResult {
+  account_id: string;
+  pseudonym: string;
 }
 interface FriendRow {
   friend_user_id: string;
@@ -59,7 +62,9 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [incoming, setIncoming] = useState<IncomingRequest[]>([]);
   const [posts, setPosts] = useState<SocialPost[]>([]);
-  const [inviteCode, setInviteCode] = useState('');
+  const [friendPseudonym, setFriendPseudonym] = useState('');
+  const [foundFriend, setFoundFriend] = useState<FriendSearchResult | null>(null);
+  const [friendSearchMessage, setFriendSearchMessage] = useState('');
   const [postText, setPostText] = useState('');
   const [postType, setPostType] = useState<PostType>('note');
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
@@ -163,23 +168,36 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
     }
   };
 
-  const copyCode = async () => {
-    if (!profile) return;
-    try {
-      await navigator.clipboard.writeText(profile.friend_code);
-      setNotice('Ton code ami a été copié.');
-    } catch {
-      setNotice('Ton code ami : ' + profile.friend_code + ' (sélectionne-le pour le copier).');
+  const searchFriend = () => void withBusy(async () => {
+    if (!supabase) throw new Error('Service indisponible.');
+    const pseudonym = friendPseudonym.trim();
+    if (pseudonym.length < 2 || pseudonym.length > 32) {
+      throw new Error('Le pseudonyme doit contenir entre 2 et 32 caractères.');
     }
-  };
+    setFoundFriend(null);
+    setFriendSearchMessage('');
+    const { data, error: searchError } = await supabase.rpc('find_nutri_friend_by_pseudonym', {
+      p_pseudonym: pseudonym,
+    });
+    if (searchError) throw searchError;
+    const matches = (data ?? []) as unknown as FriendSearchResult[];
+    if (matches.length === 0) {
+      setFriendSearchMessage('Aucun compte ne correspond à ce pseudonyme. Vérifie son orthographe.');
+      return;
+    }
+    setFoundFriend(matches[0] ?? null);
+    setFriendSearchMessage('Compte trouvé. Vérifie le pseudonyme avant d’envoyer ton invitation.');
+  });
 
   const sendInvitation = () => void withBusy(async () => {
-    if (!supabase) throw new Error('Service indisponible.');
-    const code = inviteCode.trim().toUpperCase();
-    if (!/^[A-F0-9]{12}$/.test(code)) throw new Error('Le code doit contenir 12 caractères.');
-    const { error: requestError } = await supabase.rpc('send_nutri_friend_request', { p_friend_code: code });
+    if (!supabase || !foundFriend) throw new Error('Choisis d’abord un compte à inviter.');
+    const { error: requestError } = await supabase.rpc('send_nutri_friend_request', {
+      p_pseudonym: foundFriend.pseudonym,
+    });
     if (requestError) throw requestError;
-    setInviteCode('');
+    setFriendPseudonym('');
+    setFoundFriend(null);
+    setFriendSearchMessage('');
     setNotice('Invitation envoyée. Elle apparaîtra chez ton ami.');
     await refresh();
   });
@@ -333,13 +351,23 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
     {settingsOnly && <>
     <section className="social-invite-card">
       <div className="social-card-heading">
-        <div><h2>Ton code ami</h2><p>Partage ce code avec les personnes que tu souhaites inviter.</p></div>
-        <span className="social-symbol">⌁</span>
+        <div><h2>Ajouter un ami</h2><p>Retrouve un compte grâce à son pseudonyme unique, sans partager ton adresse e-mail.</p></div>
+        <span className="social-symbol">⌕</span>
       </div>
-      {profile && <div className="social-code-row"><strong>{profile.friend_code}</strong><button type="button" className="secondary-button compact" onClick={()=>void copyCode()}>Copier le code</button></div>}
       <div className="social-invite-form">
-        <label htmlFor="social-invite-code">Ajouter un ami avec son code</label>
-        <div><input id="social-invite-code" value={inviteCode} onChange={(event)=>setInviteCode(event.target.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0,12))} placeholder="Ex. A1B2C3D4E5F6" maxLength={12}/><button type="button" className="primary-button" disabled={busy || inviteCode.length!==12} onClick={sendInvitation}>Inviter</button></div>
+        <label htmlFor="social-friend-pseudonym">Pseudonyme de ton ami</label>
+        <form onSubmit={(event)=>{event.preventDefault();searchFriend();}}>
+          <div>
+            <input id="social-friend-pseudonym" value={friendPseudonym} onChange={(event)=>{setFriendPseudonym(event.target.value.slice(0,32));setFoundFriend(null);setFriendSearchMessage('');}} placeholder="Saisis son pseudonyme exact" maxLength={32} autoComplete="off"/>
+            <button type="submit" className="primary-button" disabled={busy || friendPseudonym.trim().length<2}>Rechercher</button>
+          </div>
+        </form>
+        {friendSearchMessage && <p className="hint" role="status">{friendSearchMessage}</p>}
+        {foundFriend && <div className="social-friend-row">
+          <div className="social-avatar">{foundFriend.pseudonym.slice(0,1).toUpperCase()}</div>
+          <div className="social-friend-copy"><strong>{foundFriend.pseudonym}</strong><small>Compte Nutri-Local trouvé</small></div>
+          <button type="button" className="primary-button compact" disabled={busy} onClick={sendInvitation}>Inviter</button>
+        </div>}
       </div>
     </section>
 
@@ -357,7 +385,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
         <span><strong>Mon cercle d’amis</strong><small>{friends.length} relation{friends.length>1?'s':''} acceptée{friends.length>1?'s':''}</small></span><span>{showFriends?'−':'+'}</span>
       </button>
       {showFriends && <div className="social-friends-list">
-        {friends.length===0 ? <p className="social-empty">Ton cercle est encore vide. Envoie ton code ami à un proche ou ajoute son code ci-dessus.</p> :
+        {friends.length===0 ? <p className="social-empty">Ton cercle est encore vide. Recherche le pseudonyme d’un proche ci-dessus pour lui envoyer une invitation.</p> :
           friends.map((friend)=><div className="social-friend-row" key={friend.friend_user_id}>
             <div className="social-avatar">{friend.pseudonym.slice(0,1).toUpperCase()}</div>
             <div className="social-friend-copy"><strong>{friend.pseudonym}</strong><small>Ami depuis le {new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(new Date(friend.created_at))}</small></div>
