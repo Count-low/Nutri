@@ -80,15 +80,12 @@ create policy "Conversation members can read messages"
   on public.nutri_messages for select to authenticated
   using (public.is_nutri_conversation_member(conversation_id));
 
+revoke all on public.nutri_conversations from public, anon, authenticated;
+revoke all on public.nutri_conversation_members from public, anon, authenticated;
+revoke all on public.nutri_messages from public, anon, authenticated;
 grant select on public.nutri_conversations to authenticated;
 grant select on public.nutri_conversation_members to authenticated;
 grant select on public.nutri_messages to authenticated;
-revoke all on public.nutri_conversations from anon;
-revoke all on public.nutri_conversation_members from anon;
-revoke all on public.nutri_messages from anon;
-revoke insert, update, delete, truncate, references, trigger
-  on public.nutri_conversations, public.nutri_conversation_members, public.nutri_messages
-  from anon, authenticated;
 
 create or replace function public.search_nutri_people_for_chat(p_query text)
 returns table (account_id uuid, pseudonym text)
