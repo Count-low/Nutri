@@ -68,6 +68,12 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
   const [savingProfile,setSavingProfile]=useState(false);
   const [savingAvatar,setSavingAvatar]=useState(false);
   const [profileNotice,setProfileNotice]=useState('');
+  const refreshFriends=useCallback(async()=>{
+    if(!supabase)return;
+    const {data,error:friendsError}=await supabase.rpc('get_nutri_social_friends');
+    if(friendsError)throw friendsError;
+    setFriends(Array.isArray(data)?data.length:0);
+  },[]);
   const loadMeals=useCallback(async()=>{
     const [rows,cats]=await read(db,['food_log_entries','meal_categories'],async tx=>Promise.all([
       req(tx.objectStore('food_log_entries').getAll()) as Promise<LogRow[]>,
@@ -280,7 +286,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
         <div className="profile-meal-actions"><button type="button" className={liked.includes(meal.id)?'is-liked':''} onClick={()=>toggleStored(meal.id,'like')}>{liked.includes(meal.id)?'♥ Aimé':'♡ J’aime'}</button><button type="button" className={archived.includes(meal.id)?'is-archived':''} onClick={()=>toggleStored(meal.id,'archive')}>{archived.includes(meal.id)?'↶ Désarchiver':'▣ Archiver'}</button></div>
       </article>)}</div>}
     </div>}
-    {section==='friends'&&<div className="profile-content-section profile-friends-section"><div className="profile-section-heading"><div><h2>Mon cercle</h2><span>Ajoute, retrouve ou retire des amis</span></div></div><SocialScreen profileName={profileName} settingsOnly/></div>}
+    {section==='friends'&&<div className="profile-content-section profile-friends-section"><div className="profile-section-heading"><div><h2>Mon cercle</h2><span>Ajoute, retrouve ou retire des amis</span></div></div><SocialScreen profileName={profileName} settingsOnly onFriendsChanged={()=>{void refreshFriends().catch(e=>setError(e instanceof Error?e.message:String(e)));}}/></div>}
     <div className="profile-private-note">Tes informations nutritionnelles restent privées. Seules les publications que tu choisis de partager sont visibles par tes amis.</div>
   </section>;
 }
