@@ -887,7 +887,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
                 aria-label="Appui court : prendre une photo. Maintenir : enregistrer une vidéo."
                 title="Appui court : photo · Maintenir : vidéo"
               >
-                <span className="chat-camera-symbol">{cameraRecording?'■':'●'}</span>
+                <span className="chat-camera-symbol">{cameraRecording?'■':'📷'}</span>
                 <span className="chat-camera-label">{cameraRecording?'Vidéo '+cameraRecordingSeconds+' s':'Caméra'}</span>
               </button>
               <button type="button" className={attachmentMenuOpen?'chat-tool-button is-active':'chat-tool-button'} onClick={()=>setAttachmentMenuOpen(value=>!value)} disabled={sending||recording||cameraRecording} aria-label="Joindre une photo de la galerie ou un fichier" aria-expanded={attachmentMenuOpen} title="Joindre">＋</button>
