@@ -29,6 +29,19 @@ const dateTime = (value: string) => new Intl.DateTimeFormat('fr-FR', {
   day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
 }).format(new Date(value));
 
+function describeChatError(error: unknown): string {
+  const value = error as { code?: string; message?: string; details?: string; hint?: string };
+  const code = value?.code ?? '';
+  const message = value?.message ?? (error instanceof Error ? error.message : String(error));
+  if (['PGRST202', 'PGRST203', '42883', '42P01'].includes(code)) {
+    return `La messagerie n’est pas installée complètement sur Supabase (erreur ${code}). Applique la migration SQL 20261205170000_private_messaging.sql depuis le dépôt GitHub, dans Supabase > SQL Editor, puis actualise l’application. Détail : ${message}`;
+  }
+  if (code === '42501') {
+    return `Supabase refuse cette opération (droits insuffisants, ${code}). Vérifie que la migration de messagerie a été exécutée entièrement. Détail : ${message}`;
+  }
+  return [message, value?.details, value?.hint].filter(Boolean).join(' — ');
+}
+
 export function ConversationScreen() {
   const client = supabase;
   const [userId, setUserId] = useState('');
@@ -82,7 +95,7 @@ export function ConversationScreen() {
         setUserId(authData.user.id);
         await loadConversations();
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) setError(describeChatError(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -100,7 +113,7 @@ export function ConversationScreen() {
         table: 'nutri_conversation_members',
         filter: 'user_id=eq.' + userId,
       }, () => {
-        void loadConversations().catch(e => setError(e instanceof Error ? e.message : String(e)));
+        void loadConversations().catch(e => setError(describeChatError(e)));
       })
       // RLS returns only messages from conversations this account belongs to.
       .on('postgres_changes', {
@@ -108,7 +121,7 @@ export function ConversationScreen() {
         schema: 'public',
         table: 'nutri_messages',
       }, () => {
-        void loadConversations().catch(e => setError(e instanceof Error ? e.message : String(e)));
+        void loadConversations().catch(e => setError(describeChatError(e)));
       })
       .subscribe();
     return () => { void client.removeChannel(channel); };
@@ -124,7 +137,7 @@ export function ConversationScreen() {
       try {
         await loadMessages(activeId);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) setError(describeChatError(e));
       }
     };
     void load();
@@ -136,10 +149,10 @@ export function ConversationScreen() {
         filter: 'conversation_id=eq.' + activeId,
       }, () => {
         void loadMessages(activeId).catch(e => {
-          if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+          if (!cancelled) setError(describeChatError(e));
         });
         void loadConversations().catch(e => {
-          if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+          if (!cancelled) setError(describeChatError(e));
         });
       })
       .subscribe();
@@ -180,7 +193,7 @@ export function ConversationScreen() {
       setPeople((data ?? []) as unknown as ChatPerson[]);
       if (!data?.length) setNotice('Aucun compte correspondant à cette recherche.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeChatError(e));
     } finally {
       setSearching(false);
     }
@@ -195,18 +208,21 @@ export function ConversationScreen() {
         p_target_user_id: person.account_id,
       });
       if (createError) throw createError;
+      if (!data) throw new Error('Supabase n’a pas retourné d’identifiant de conversation.');
       const conversationId = String(data);
-      const rows = await loadConversations();
-      if (!rows?.some(row => row.conversation_id === conversationId)) {
-        await loadConversations();
-      }
       setActiveId(conversationId);
+      setMessages([]);
       setNewConversationOpen(false);
       setPeople([]);
       setPeopleQuery('');
       setSelectedPeople([]);
+      try {
+        await loadConversations();
+      } catch (refreshError) {
+        setError(describeChatError(refreshError));
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeChatError(e));
     }
   };
 
@@ -229,17 +245,23 @@ export function ConversationScreen() {
         p_member_ids: selectedPeople.map(person => person.account_id),
       });
       if (createError) throw createError;
+      if (!data) throw new Error('Supabase n’a pas retourné d’identifiant de groupe.');
       const conversationId = String(data);
-      await loadConversations();
       setActiveId(conversationId);
+      setMessages([]);
       setNewConversationOpen(false);
       setPeople([]);
       setPeopleQuery('');
       setGroupTitle('');
       setSelectedPeople([]);
       setNotice('Le groupe a été créé.');
+      try {
+        await loadConversations();
+      } catch (refreshError) {
+        setError(describeChatError(refreshError));
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeChatError(e));
     }
   };
 
@@ -248,15 +270,25 @@ export function ConversationScreen() {
     setSending(true);
     setError('');
     try {
+      const body = messageDraft.trim();
       const { error: sendError } = await client.rpc('send_nutri_message', {
         p_conversation_id: activeId,
-        p_body: messageDraft.trim(),
+        p_body: body,
       });
       if (sendError) throw sendError;
       setMessageDraft('');
-      await Promise.all([loadMessages(activeId), loadConversations()]);
+      try {
+        await loadMessages(activeId);
+      } catch (refreshError) {
+        setError('Message envoyé, mais son actualisation a échoué. ' + describeChatError(refreshError));
+      }
+      try {
+        await loadConversations();
+      } catch (refreshError) {
+        setError('Message envoyé, mais la liste des conversations ne s’actualise pas. ' + describeChatError(refreshError));
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeChatError(e));
     } finally {
       setSending(false);
     }
@@ -268,7 +300,7 @@ export function ConversationScreen() {
     try {
       await Promise.all([loadMessages(activeId), loadConversations()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeChatError(e));
     }
   };
 
