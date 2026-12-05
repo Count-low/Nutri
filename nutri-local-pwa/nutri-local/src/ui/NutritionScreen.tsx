@@ -16,6 +16,7 @@ import { AccountSettings } from './AccountSettings.tsx';
 import { SocialScreen } from './SocialScreen.tsx';
 import { ProfileScreen } from './ProfileScreen.tsx';
 import { ConversationScreen } from './ConversationScreen.tsx';
+import { PublicProfileScreen } from './PublicProfileScreen.tsx';
 import { BarcodeScanner } from './FoodScanners.tsx';
 
 type Tab = 'social' | 'conversations' | 'nutrition' | 'stats' | 'profile';
@@ -53,6 +54,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const [tab,setTab]=useState<Tab>('social');
   const [nutritionSection,setNutritionSection]=useState<'journal'|'foods'>('journal');
   const [settingsOpen,setSettingsOpen]=useState(false);
+  const [publicProfileId,setPublicProfileId]=useState<string|null>(null);
   const [theme,setTheme]=useState<'dark'|'light'>(()=>{try{return (localStorage.getItem('nutri-theme') as 'dark'|'light')||'dark';}catch{return 'dark';}});
   const [socialDraft,setSocialDraft]=useState<{content:string;type:'meal'}|null>(null);
   const [date,setDate]=useState(today());
@@ -248,6 +250,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
     </nav>}
     <div className={`refresh-progress ${refreshing?'active':''}`} aria-hidden="true"><span/></div>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
+    {publicProfileId&&<PublicProfileScreen userId={publicProfileId} onClose={()=>setPublicProfileId(null)}/>}
     {settingsOpen&&<div className="settings-overlay" role="presentation" onClick={()=>setSettingsOpen(false)}>
       <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title" onClick={event=>event.stopPropagation()}>
         <div className="settings-dialog-header"><div><h1 id="settings-dialog-title">Réglages</h1><p>Compte, apparence, synchronisation et sauvegardes</p></div><button type="button" className="settings-dialog-close" aria-label="Fermer les réglages" onClick={()=>setSettingsOpen(false)}>×</button></div>
@@ -282,7 +285,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       })}
       <button className="text-button" onClick={()=>setModal('category')}>+ Créer une catégorie de repas</button>
     </>}
-    {tab==='social'&&<SocialScreen profileName={profileName} draftFromJournal={socialDraft} onDraftConsumed={()=>setSocialDraft(null)}/>}
+    {tab==='social'&&<SocialScreen profileName={profileName} draftFromJournal={socialDraft} onDraftConsumed={()=>setSocialDraft(null)} onOpenProfile={id=>setPublicProfileId(id)}/>}
     {tab==='nutrition' && nutritionSection==='foods' && <>
       <div className="page-heading"><h1>Aliments & recettes</h1><p>Retrouve tes ingrédients, tes produits scannés, les bases nutritionnelles et tes recettes dans une seule bibliothèque.</p></div>
       <div className="library-sections">
@@ -411,8 +414,8 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
         </details>
       </div>
     </>}
-    {tab==='profile'&&<ProfileScreen profileName={profileName} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length} db={rt.db}/> }
-    {tab==='conversations'&&<ConversationScreen/>}
+    {tab==='profile'&&<ProfileScreen profileName={profileName} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length} db={rt.db} onOpenProfile={id=>setPublicProfileId(id)}/> }
+    {tab==='conversations'&&<ConversationScreen onOpenProfile={id=>setPublicProfileId(id)}/>}
     {tab==='stats'&&<>
       <div className="page-heading"><h1>Statistiques</h1><p>Récapitulatif des journées renseignées. Les jours sans saisie ne sont pas inclus dans la moyenne.</p></div>
       <details className="stats-goals-accordion">

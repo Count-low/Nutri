@@ -6,6 +6,7 @@ interface SocialProfile {
   pseudonym: string;
 }
 interface FriendSearchResult {
+  account_id: string;
   pseudonym: string;
 }
 interface FriendRow {
@@ -56,7 +57,7 @@ const errorText = (error: unknown) =>
 const dateLabel = (value: string) =>
   new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
-export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal=null, onDraftConsumed, onFriendsChanged }: { profileName: string; settingsOnly?: boolean; draftFromJournal?: {content:string;type:'meal'}|null; onDraftConsumed?:()=>void; onFriendsChanged?:()=>void }) {
+export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal=null, onDraftConsumed, onFriendsChanged, onOpenProfile }: { profileName: string; settingsOnly?: boolean; draftFromJournal?: {content:string;type:'meal'}|null; onDraftConsumed?:()=>void; onFriendsChanged?:()=>void; onOpenProfile?:(userId:string)=>void }) {
   const [profile, setProfile] = useState<SocialProfile | null>(null);
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [incoming, setIncoming] = useState<IncomingRequest[]>([]);
@@ -364,7 +365,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
             : <div className="social-friends-list">
               {visibleFriends.map(friend=><div className="social-friend-row" key={friend.friend_user_id}>
                 <div className="social-avatar">{friend.pseudonym.slice(0,1).toUpperCase()}</div>
-                <div className="social-friend-copy"><strong>{friend.pseudonym}</strong><small>Ami depuis le {new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(new Date(friend.created_at))}</small></div>
+                <div className="social-friend-copy"><button type="button" className="profile-link-button" onClick={()=>onOpenProfile?.(friend.friend_user_id)}>{friend.pseudonym}</button><small>Ami depuis le {new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(new Date(friend.created_at))}</small></div>
                 <button type="button" className="secondary-button compact" disabled={busy} onClick={()=>removeFriend(friend)}>Retirer</button>
               </div>)}
             </div>}
@@ -386,7 +387,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
             {friendSearchMessage && <p className="hint" role="status">{friendSearchMessage}</p>}
             {foundFriend && <div className="social-friend-row">
               <div className="social-avatar">{foundFriend.pseudonym.slice(0,1).toUpperCase()}</div>
-              <div className="social-friend-copy"><strong>{foundFriend.pseudonym}</strong><small>Compte Nutri-Local trouvé</small></div>
+              <div className="social-friend-copy"><button type="button" className="profile-link-button" onClick={()=>onOpenProfile?.(foundFriend.account_id)}>{foundFriend.pseudonym}</button><small>Compte Nutri-Local trouvé</small></div>
               <button type="button" className="primary-button compact" disabled={busy} onClick={sendInvitation}>Inviter</button>
             </div>}
           </div>
@@ -395,7 +396,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
           <div className="social-card-heading"><div><h2>Invitations reçues</h2><p>{incoming.length} demande{incoming.length>1?'s':''} en attente</p></div><span className="social-count">{incoming.length}</span></div>
           {incoming.map((request)=><div className="social-friend-row" key={request.request_id}>
             <div className="social-avatar">{request.sender_name.slice(0,1).toUpperCase()}</div>
-            <div className="social-friend-copy"><strong>{request.sender_name}</strong><small>Souhaiterait rejoindre ton cercle</small></div>
+            <div className="social-friend-copy"><button type="button" className="profile-link-button" onClick={()=>onOpenProfile?.(request.sender_id)}>{request.sender_name}</button><small>Souhaiterait rejoindre ton cercle</small></div>
             <div className="social-friend-actions"><button type="button" className="primary-button compact" disabled={busy} onClick={()=>respondInvitation(request.request_id,true)}>Accepter</button><button type="button" className="secondary-button compact" disabled={busy} onClick={()=>respondInvitation(request.request_id,false)}>Refuser</button></div>
           </div>)}
         </section>}
@@ -409,7 +410,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
         {posts.map((post)=><article className="social-post-card" key={post.id}>
           <div className="social-post-top">
             <div className="social-avatar">{post.author_name.slice(0,1).toUpperCase()}</div>
-            <div className="social-post-author"><strong>{post.author_name}</strong><small>{dateLabel(post.created_at)} · {postLabels[post.post_type]??'Publication'}</small></div>
+            <div className="social-post-author"><button type="button" className="profile-link-button" onClick={()=>onOpenProfile?.(post.user_id)}>{post.author_name}</button><small>{dateLabel(post.created_at)} · {postLabels[post.post_type]??'Publication'}</small></div>
             {profile?.account_id===post.user_id ?
               <button type="button" className="social-post-menu" title="Supprimer la publication" disabled={busy} onClick={()=>deletePost(post)}>Supprimer</button> :
               <div className="social-post-actions"><button type="button" className="social-post-menu" disabled={busy} onClick={()=>reportPost(post)}>Signaler</button><button type="button" className="social-post-menu" disabled={busy} onClick={()=>blockMember(post)}>Bloquer</button></div>}
@@ -421,7 +422,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
             <span>{post.comments.length} commentaire{post.comments.length>1?'s':''}</span>
           </div>
           {post.comments.length>0 && <div className="social-comments">
-            {post.comments.slice(-4).map((comment)=><div className="social-comment" key={comment.id}><strong>{comment.author_name}</strong><span>{comment.content}</span></div>)}
+            {post.comments.slice(-4).map((comment)=><div className="social-comment" key={comment.id}><button type="button" className="profile-link-button" onClick={()=>onOpenProfile?.(comment.user_id)}>{comment.author_name}</button><span>{comment.content}</span></div>)}
           </div>}
           <div className="social-comment-form">
             <input aria-label="Écrire un commentaire" value={commentDrafts[post.id]??''} onChange={(event)=>setCommentDrafts((drafts)=>({...drafts,[post.id]:event.target.value}))} maxLength={600} placeholder="Ajouter un commentaire…"/>

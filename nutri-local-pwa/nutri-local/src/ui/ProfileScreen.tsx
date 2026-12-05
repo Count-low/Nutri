@@ -40,7 +40,7 @@ const sum=(items:LogRow[],key:'kcal'|'protein'|'carbs'|'fat')=>{
   if(items.some(item=>item[field]===null)) return null;
   return items.reduce((total,item)=>total+(item[field]??0)*item.quantity/100,0);
 };
-export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{profileName:string;mealCount:number;foodCount:number;recipeCount:number;db:IDBDatabase}) {
+export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db,onOpenProfile}:{profileName:string;mealCount:number;foodCount:number;recipeCount:number;db:IDBDatabase;onOpenProfile?:(userId:string)=>void}) {
   const [bio,setBio]=useState('');
   const [editing,setEditing]=useState(false);
   const [draft,setDraft]=useState('');
@@ -286,7 +286,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
         <div className="profile-meal-actions"><button type="button" className={liked.includes(meal.id)?'is-liked':''} onClick={()=>toggleStored(meal.id,'like')}>{liked.includes(meal.id)?'♥ Aimé':'♡ J’aime'}</button><button type="button" className={archived.includes(meal.id)?'is-archived':''} onClick={()=>toggleStored(meal.id,'archive')}>{archived.includes(meal.id)?'↶ Désarchiver':'▣ Archiver'}</button></div>
       </article>)}</div>}
     </div>}
-    {section==='friends'&&<div className="profile-content-section profile-friends-section"><div className="profile-section-heading"><div><h2>Mon cercle</h2><span>Ajoute, retrouve ou retire des amis</span></div></div><SocialScreen profileName={profileName} settingsOnly onFriendsChanged={()=>{void refreshFriends().catch(e=>setError(e instanceof Error?e.message:String(e)));}}/></div>}
+    {section==='friends'&&<div className="profile-content-section profile-friends-section"><div className="profile-section-heading"><div><h2>Mon cercle</h2><span>Ajoute, retrouve ou retire des amis</span></div></div><SocialScreen profileName={profileName} settingsOnly onOpenProfile={onOpenProfile} onFriendsChanged={()=>{void refreshFriends().catch(e=>setError(e instanceof Error?e.message:String(e)));}}/></div>}
     <div className="profile-private-note">Tes informations nutritionnelles restent privées. Seules les publications que tu choisis de partager sont visibles par tes amis.</div>
   </section>;
 }
