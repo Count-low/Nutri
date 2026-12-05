@@ -164,10 +164,10 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db}:{
       });
       if(uploadError)throw uploadError;
       uploadedPath=path;
-      const {error:updateError}=await supabase.from('profiles').update({avatar_path:path}).eq('user_id',userId);
-      if(updateError)throw updateError;
       const {data:signedData,error:signedError}=await supabase.storage.from('nutri-profile-assets').createSignedUrl(path,3600);
       if(signedError)throw signedError;
+      const {error:updateError}=await supabase.from('profiles').update({avatar_path:path}).eq('user_id',userId);
+      if(updateError)throw updateError;
       if(avatarPath&&avatarPath!==path) await supabase.storage.from('nutri-profile-assets').remove([avatarPath]);
       setAvatarPath(path);setAvatarUrl(signedData.signedUrl);setAvatarFile(null);setAvatarZoom(1);
       setProfileNotice('Ta photo de profil a été mise à jour.');
