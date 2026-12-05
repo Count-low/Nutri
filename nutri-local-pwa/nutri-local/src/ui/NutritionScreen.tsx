@@ -17,7 +17,6 @@ import { AccountSettings } from './AccountSettings.tsx';
 import { SocialScreen } from './SocialScreen.tsx';
 import { ProfileScreen } from './ProfileScreen.tsx';
 import { BarcodeScanner } from './FoodScanners.tsx';
-import { NutriAssistant } from './NutriAssistant.tsx';
 
 type Tab = 'journal' | 'social' | 'foods' | 'stats' | 'profile' | 'settings';
 type Modal = 'log' | 'category' | null;
@@ -238,7 +237,6 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
 
   return <div className="nutrition-shell">
-    <NutriAssistant db={rt.db}/>
     <header className="appbar"><div><div className="brand">Nutri-Local</div><div className="brand-sub">Journal nutritionnel · {profileName}</div></div><StatusPill /><CloudSyncPill /><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button><button className="settings-button" onClick={()=>setTab('settings')} aria-label="Réglages" title="Réglages">⚙</button></header>
     <div className={`refresh-progress ${refreshing?'active':''}`} aria-hidden="true"><span/></div>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
