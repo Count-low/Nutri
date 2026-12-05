@@ -1,12 +1,12 @@
 -- Friend invitations are resolved by unique pseudonym instead of sharing a friend code.
 -- profiles_pseudonym_ci_unique guarantees case-insensitive uniqueness.
 create or replace function public.find_nutri_friend_by_pseudonym(p_pseudonym text)
-returns table (account_id uuid, pseudonym text)
+returns table (pseudonym text)
 language sql
 security definer
 set search_path = ''
 as $$
-  select p.user_id, p.pseudonym
+  select p.pseudonym
   from public.profiles p
   where nullif(btrim(p_pseudonym), '') is not null
     and lower(btrim(p.pseudonym)) = lower(btrim(p_pseudonym))
