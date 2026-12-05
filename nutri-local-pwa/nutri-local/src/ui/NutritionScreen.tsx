@@ -15,9 +15,10 @@ import { cloudSyncStatus } from '../data/cloudSync.ts';
 import { AccountSettings } from './AccountSettings.tsx';
 import { SocialScreen } from './SocialScreen.tsx';
 import { ProfileScreen } from './ProfileScreen.tsx';
+import { ConversationScreen } from './ConversationScreen.tsx';
 import { BarcodeScanner } from './FoodScanners.tsx';
 
-type Tab = 'journal' | 'social' | 'foods' | 'stats' | 'profile' | 'settings';
+type Tab = 'journal' | 'social' | 'foods' | 'conversations' | 'stats' | 'profile' | 'settings';
 type Modal = 'log' | 'category' | null;
 const nowTime = () => new Date().toTimeString().slice(0,5);
 const num = (v: string) => v.trim() === '' ? null : Number(v.replace(',', '.'));
@@ -236,14 +237,19 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
 
   return <div className="nutrition-shell">
-    <header className="appbar"><div className="brand">Nutri-Local</div><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button></header>
+    <header className="appbar"><div className="appbar-inner"><div className="brand">Nutri-Local</div><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button></div></header>
+    <nav className="journal-food-nav" aria-label="Navigation Journal et Aliments">
+      <div className="journal-food-nav-inner">
+        <button type="button" className={tab==='journal'?'active':''} aria-current={tab==='journal'?'page':undefined} onClick={()=>setTab('journal')}><span>⌂</span>Journal</button>
+        <button type="button" className={tab==='foods'?'active':''} aria-current={tab==='foods'?'page':undefined} onClick={()=>setTab('foods')}><span>▤</span>Aliments</button>
+      </div>
+    </nav>
     <div className={`refresh-progress ${refreshing?'active':''}`} aria-hidden="true"><span/></div>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
     {tab==='settings'&&<>
       <div className="page-heading settings-page-heading"><h1>Réglages</h1><p>Gère ton compte, ta synchronisation et tes sauvegardes. Ouvre uniquement la rubrique dont tu as besoin.</p></div>
       <AccountSettings email={email} pseudonym={profileName} onSave={onUpdatePseudonym}/>
       <section className="panel appearance-settings"><h2>Apparence</h2><p className="hint">Choisis le thème utilisé sur cet appareil.</p><div className="theme-switch" role="group" aria-label="Thème de l’application"><button type="button" className={theme==='light'?'selected':''} onClick={()=>setTheme('light')}>☀ Clair</button><button type="button" className={theme==='dark'?'selected':''} onClick={()=>setTheme('dark')}>☾ Sombre</button></div></section>
-      <SocialScreen profileName={profileName} settingsOnly />
       <section className="settings-sync-card">
         <div><b>Synchronisation du compte</b><p>Les données sont enregistrées sur cet appareil puis envoyées vers ton compte lorsque le réseau est disponible.</p></div>
         <CloudSyncPill/>
@@ -400,6 +406,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       </div>
     </>}
     {tab==='profile'&&<ProfileScreen profileName={profileName} mealCount={history.reduce((sum,day)=>sum+day.count,0)} foodCount={activeFoods.length} recipeCount={savedRecipes.length} db={rt.db}/> }
+    {tab==='conversations'&&<ConversationScreen/>}
     {tab==='stats'&&<>
       <div className="page-heading"><h1>Statistiques</h1><p>Récapitulatif des journées renseignées. Les jours sans saisie ne sont pas inclus dans la moyenne.</p></div>
       <details className="stats-goals-accordion">
@@ -421,7 +428,7 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
       <StatsDashboard db={rt.db}/>
     </>}
     <nav className="bottom-nav" aria-label="Navigation principale">
-      {([['social','Fil','◉'],['journal','Journal','⌂'],['foods','Aliments','▤'],['stats','Stats','▥'],['profile','Profil','●'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
+      {([['social','Fil','◉'],['conversations','Messages','✉'],['stats','Stats','▥'],['profile','Profil','●'],['settings','Réglages','⚙']] as [Tab,string,string][]).map(([id,label,icon])=><button key={id} className={tab===id?'active':''} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}><span>{icon}</span><small>{label}</small></button>)}
     </nav>
     {modal==='log'&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Ajouter au journal</h2><button onClick={()=>setModal(null)}>×</button></div>
       <label>Aliment ou recette<FoodAutocomplete foods={foods} selectedId={logFood} onSelect={food=>setLogFood(food?.id??'')} placeholder="Saisis 3 caractères ou plus…" /></label>
