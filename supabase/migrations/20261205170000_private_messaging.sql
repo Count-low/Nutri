@@ -343,6 +343,30 @@ grant execute on function public.list_nutri_conversations() to authenticated;
 grant execute on function public.get_nutri_conversation_messages(uuid, integer) to authenticated;
 grant execute on function public.send_nutri_message(uuid, text) to authenticated;
 
+-- Enable realtime delivery for new messages and incoming conversation memberships.
+do $realtime$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = 'nutri_messages'
+    ) then
+      execute 'alter publication supabase_realtime add table public.nutri_messages';
+    end if;
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = 'nutri_conversation_members'
+    ) then
+      execute 'alter publication supabase_realtime add table public.nutri_conversation_members';
+    end if;
+  end if;
+end;
+$realtime$;
+
 comment on table public.nutri_conversations is
   'Private direct and group conversations. Only members can read them.';
 comment on table public.nutri_conversation_members is
