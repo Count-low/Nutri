@@ -484,7 +484,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
 
   const openEphemeralMedia=async(message:MessageRow)=>{
     if(!client||!message.media_path||sending)return;
-    if(Date.now()>=new Date(message.media_expires_at).getTime()){
+    const remainingSeconds=Math.floor((new Date(message.media_expires_at).getTime()-Date.now())/1000)-3;
+    if(remainingSeconds<1){
       setError('Ce média a expiré cinq minutes après son envoi.');
       void cleanupMediaIfFinished(message.message_id);
       return;
@@ -492,7 +493,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     try{
       const {data:viewCount,error:viewError}=await client.rpc('record_nutri_message_media_view',{p_message_id:message.message_id});
       if(viewError)throw viewError;
-      const {data:signature,error:signError}=await client.storage.from('nutri-chat-media').createSignedUrl(message.media_path,60);
+      const signedLifetime=Math.min(30,remainingSeconds);
+      const {data:signature,error:signError}=await client.storage.from('nutri-chat-media').createSignedUrl(message.media_path,signedLifetime);
       if(signError)throw signError;
       if(!signature?.signedUrl)throw new Error('Impossible d’ouvrir ce média.');
       setMessages(current=>current.map(row=>row.message_id===message.message_id?{...row,media_view_count:Number(viewCount)}:row));
