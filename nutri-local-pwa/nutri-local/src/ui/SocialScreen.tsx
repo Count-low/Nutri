@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../data/supabaseClient.ts';
 
 interface SocialProfile {
@@ -64,6 +64,8 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
   const [friendPseudonym, setFriendPseudonym] = useState('');
   const [foundFriend, setFoundFriend] = useState<FriendSearchResult | null>(null);
   const [friendSearchMessage, setFriendSearchMessage] = useState('');
+  const [friendSection, setFriendSection] = useState<'list'|'add'>('list');
+  const [friendFilter, setFriendFilter] = useState('');
   const [postText, setPostText] = useState('');
   const [postType, setPostType] = useState<PostType>('note');
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
@@ -153,6 +155,7 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  const visibleFriends = useMemo(() => friends.filter(friend => friend.pseudonym.toLocaleLowerCase('fr').includes(friendFilter.trim().toLocaleLowerCase('fr'))), [friends, friendFilter]);
 
   const withBusy = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -335,65 +338,67 @@ export function SocialScreen({ profileName, settingsOnly=false, draftFromJournal
   };
 
   return <section className="social-screen">
-    <div className="page-heading social-heading">
-      <div>
-        <span className="social-eyebrow">ESPACE PRIVÉ</span>
-        <h1>Le fil de tes amis</h1>
-        <p>Un espace réservé aux personnes que tu as invitées et qui ont accepté ta demande. Rien de ton journal nutritionnel n’est partagé automatiquement.</p>
-      </div>
-      <span className="social-count">{friends.length} ami{friends.length > 1 ? 's' : ''}</span>
-    </div>
+    {settingsOnly && <div className="page-heading social-heading">
+      <div><h1>Mes amis</h1><p>Retrouve les personnes de ton cercle et gère tes invitations.</p></div>
+    </div>}
 
     {error && <div className="app-error social-message" role="alert">{error}</div>}
     {notice && <div className="social-notice" role="status">{notice}</div>}
 
     {settingsOnly && <>
-    <section className="social-invite-card">
-      <div className="social-card-heading">
-        <div><h2>Ajouter un ami</h2><p>Retrouve un compte grâce à son pseudonyme unique, sans partager ton adresse e-mail.</p></div>
-        <span className="social-symbol">⌕</span>
+      <div className="profile-friend-tabs" role="tablist" aria-label="Gestion des amis">
+        <button type="button" role="tab" aria-selected={friendSection==='list'} className={friendSection==='list'?'active':''} onClick={()=>setFriendSection('list')}>Mes amis <span>{friends.length}</span></button>
+        <button type="button" role="tab" aria-selected={friendSection==='add'} className={friendSection==='add'?'active':''} onClick={()=>setFriendSection('add')}>Ajouter un ami{incoming.length>0&&<span className="friend-pending-count">{incoming.length}</span>}</button>
       </div>
-      <div className="social-invite-form">
-        <label htmlFor="social-friend-pseudonym">Pseudonyme de ton ami</label>
-        <form onSubmit={(event)=>{event.preventDefault();searchFriend();}}>
-          <div>
-            <input id="social-friend-pseudonym" value={friendPseudonym} onChange={(event)=>{setFriendPseudonym(event.target.value.slice(0,32));setFoundFriend(null);setFriendSearchMessage('');}} placeholder="Saisis son pseudonyme exact" maxLength={32} autoComplete="off"/>
-            <button type="submit" className="primary-button" disabled={busy || friendPseudonym.trim().length<2}>Rechercher</button>
+      {friendSection==='list' && <section className="social-panel friend-list-panel">
+        <div className="social-card-heading"><div><h2>Mon cercle</h2><p>{friends.length} ami{friends.length>1?'s':''} dans ton réseau</p></div></div>
+        <label className="friends-search-field" htmlFor="social-friend-filter">
+          <span>Rechercher un ami</span>
+          <input id="social-friend-filter" type="search" value={friendFilter} onChange={event=>setFriendFilter(event.target.value)} placeholder="Saisis un pseudonyme…"/>
+        </label>
+        {friends.length===0
+          ? <p className="social-empty">Ton cercle est encore vide. Utilise l’onglet « Ajouter un ami » pour rechercher un pseudonyme.</p>
+          : visibleFriends.length===0
+            ? <p className="social-empty">Aucun ami ne correspond à cette recherche.</p>
+            : <div className="social-friends-list">
+              {visibleFriends.map(friend=><div className="social-friend-row" key={friend.friend_user_id}>
+                <div className="social-avatar">{friend.pseudonym.slice(0,1).toUpperCase()}</div>
+                <div className="social-friend-copy"><strong>{friend.pseudonym}</strong><small>Ami depuis le {new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(new Date(friend.created_at))}</small></div>
+                <button type="button" className="secondary-button compact" disabled={busy} onClick={()=>removeFriend(friend)}>Retirer</button>
+              </div>)}
+            </div>}
+      </section>}
+      {friendSection==='add' && <>
+        <section className="social-invite-card">
+          <div className="social-card-heading">
+            <div><h2>Ajouter un ami</h2><p>Recherche son pseudonyme unique. Son adresse e-mail n’est jamais demandée.</p></div>
+            <span className="social-symbol">⌕</span>
           </div>
-        </form>
-        {friendSearchMessage && <p className="hint" role="status">{friendSearchMessage}</p>}
-        {foundFriend && <div className="social-friend-row">
-          <div className="social-avatar">{foundFriend.pseudonym.slice(0,1).toUpperCase()}</div>
-          <div className="social-friend-copy"><strong>{foundFriend.pseudonym}</strong><small>Compte Nutri-Local trouvé</small></div>
-          <button type="button" className="primary-button compact" disabled={busy} onClick={sendInvitation}>Inviter</button>
-        </div>}
-      </div>
-    </section>
-
-    {incoming.length>0 && <section className="social-panel">
-      <div className="social-card-heading"><div><h2>Invitations reçues</h2><p>{incoming.length} demande{incoming.length>1?'s':''} en attente</p></div><span className="social-count">{incoming.length}</span></div>
-      {incoming.map((request)=><div className="social-friend-row" key={request.request_id}>
-        <div className="social-avatar">{request.sender_name.slice(0,1).toUpperCase()}</div>
-        <div className="social-friend-copy"><strong>{request.sender_name}</strong><small>Souhaiterait rejoindre ton cercle</small></div>
-        <div className="social-friend-actions"><button type="button" className="primary-button compact" disabled={busy} onClick={()=>respondInvitation(request.request_id,true)}>Accepter</button><button type="button" className="secondary-button compact" disabled={busy} onClick={()=>respondInvitation(request.request_id,false)}>Refuser</button></div>
-      </div>)}
-    </section>}
-
-    <section className="social-panel">
-      <button type="button" className="social-section-toggle" onClick={()=>setShowFriends(value=>!value)} aria-expanded={showFriends}>
-        <span><strong>Mon cercle d’amis</strong><small>{friends.length} relation{friends.length>1?'s':''} acceptée{friends.length>1?'s':''}</small></span><span>{showFriends?'−':'+'}</span>
-      </button>
-      {showFriends && <div className="social-friends-list">
-        {friends.length===0 ? <p className="social-empty">Ton cercle est encore vide. Recherche le pseudonyme d’un proche ci-dessus pour lui envoyer une invitation.</p> :
-          friends.map((friend)=><div className="social-friend-row" key={friend.friend_user_id}>
-            <div className="social-avatar">{friend.pseudonym.slice(0,1).toUpperCase()}</div>
-            <div className="social-friend-copy"><strong>{friend.pseudonym}</strong><small>Ami depuis le {new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(new Date(friend.created_at))}</small></div>
-            <button type="button" className="secondary-button compact" disabled={busy} onClick={()=>removeFriend(friend)}>Retirer</button>
-          </div>)
-        }
-      </div>}
-    </section>
-
+          <div className="social-invite-form">
+            <label htmlFor="social-friend-pseudonym">Pseudonyme de ton ami</label>
+            <form onSubmit={(event)=>{event.preventDefault();searchFriend();}}>
+              <div>
+                <input id="social-friend-pseudonym" value={friendPseudonym} onChange={(event)=>{setFriendPseudonym(event.target.value.slice(0,32));setFoundFriend(null);setFriendSearchMessage('');}} placeholder="Saisis son pseudonyme exact" maxLength={32} autoComplete="off"/>
+                <button type="submit" className="primary-button" disabled={busy || friendPseudonym.trim().length<2}>Rechercher</button>
+              </div>
+            </form>
+            {friendSearchMessage && <p className="hint" role="status">{friendSearchMessage}</p>}
+            {foundFriend && <div className="social-friend-row">
+              <div className="social-avatar">{foundFriend.pseudonym.slice(0,1).toUpperCase()}</div>
+              <div className="social-friend-copy"><strong>{foundFriend.pseudonym}</strong><small>Compte Nutri-Local trouvé</small></div>
+              <button type="button" className="primary-button compact" disabled={busy} onClick={sendInvitation}>Inviter</button>
+            </div>}
+          </div>
+        </section>
+        {incoming.length>0 && <section className="social-panel">
+          <div className="social-card-heading"><div><h2>Invitations reçues</h2><p>{incoming.length} demande{incoming.length>1?'s':''} en attente</p></div><span className="social-count">{incoming.length}</span></div>
+          {incoming.map((request)=><div className="social-friend-row" key={request.request_id}>
+            <div className="social-avatar">{request.sender_name.slice(0,1).toUpperCase()}</div>
+            <div className="social-friend-copy"><strong>{request.sender_name}</strong><small>Souhaiterait rejoindre ton cercle</small></div>
+            <div className="social-friend-actions"><button type="button" className="primary-button compact" disabled={busy} onClick={()=>respondInvitation(request.request_id,true)}>Accepter</button><button type="button" className="secondary-button compact" disabled={busy} onClick={()=>respondInvitation(request.request_id,false)}>Refuser</button></div>
+          </div>)}
+        </section>}
+      </>}
     </>}
     {!settingsOnly && <>
     <div className="social-feed-heading"><div><h2>Actualité</h2><p>Les dernières publications de ton cercle</p></div><button type="button" className="secondary-button compact" disabled={loading||busy} onClick={()=>void refresh()}>Actualiser</button></div>
