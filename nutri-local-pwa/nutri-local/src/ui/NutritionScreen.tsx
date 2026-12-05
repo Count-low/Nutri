@@ -236,14 +236,14 @@ export function NutritionScreen({rt,profileName,email,onUpdatePseudonym,onSignOu
   const shiftDate=(delta:number)=>{const d=new Date(`${date}T12:00:00`);d.setDate(d.getDate()+delta);setDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);};
   const progress=goal?.calories_kcal && goal.calories_kcal>0 ? Math.min(100,(daily.kcal??0)/goal.calories_kcal*100):null;
 
-  return <div className="nutrition-shell">
+  return <div className={tab === 'journal' || tab === 'foods' ? 'nutrition-shell has-journal-subnav' : 'nutrition-shell'}>
     <header className="appbar"><div className="appbar-inner"><div className="brand">Nutri-Local</div><button className="profile-lock-button" title="Se déconnecter du compte Nutri-Local" onClick={onSignOut}>Déconnexion</button></div></header>
-    <nav className="journal-food-nav" aria-label="Navigation Journal et Aliments">
+    {(tab === 'journal' || tab === 'foods') && <nav className="journal-food-nav" aria-label="Navigation Journal et Aliments">
       <div className="journal-food-nav-inner">
         <button type="button" className={tab==='journal'?'active':''} aria-current={tab==='journal'?'page':undefined} onClick={()=>setTab('journal')}><span>⌂</span>Journal</button>
         <button type="button" className={tab==='foods'?'active':''} aria-current={tab==='foods'?'page':undefined} onClick={()=>setTab('foods')}><span>▤</span>Aliments</button>
       </div>
-    </nav>
+    </nav>}
     <div className={`refresh-progress ${refreshing?'active':''}`} aria-hidden="true"><span/></div>
     {error&&<div className="app-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
     {tab==='settings'&&<>
