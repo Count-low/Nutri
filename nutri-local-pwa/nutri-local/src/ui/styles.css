@@ -160,14 +160,6 @@ button{cursor:pointer}
 .product-source{display:inline-block;margin-top:3px;font-size:10px}
 .search-error{margin:8px 0;color:#ffaaaa;font-size:12px}
 .off-search{display:flex;align-items:center;gap:8px}
-.off-search-shortcuts{display:flex;flex-direction:column;gap:8px;margin-top:13px}
-.off-shortcut-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px}
-.off-shortcut-heading strong{color:var(--fg);font-size:11px}
-.off-shortcut-heading button{border:0;background:transparent;color:var(--accent);font:inherit;font-size:10px;font-weight:700;cursor:pointer}
-.off-search-chips{display:flex;flex-wrap:wrap;gap:7px}
-.off-search-chips button{border:1px solid var(--line);border-radius:999px;background:var(--surface2);color:var(--fg);padding:7px 10px;font:inherit;font-size:10px;cursor:pointer}
-.off-search-chips button:disabled{opacity:.5;cursor:wait}
-.off-search-chips.recent button{background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
 .off-search input{flex:1;min-width:0;margin:0}
 .off-search button{flex:none;min-height:44px}
 @media(max-width:420px){.off-search{align-items:stretch;flex-direction:column}.off-search button{width:100%}.database-row{gap:7px}.mini-add-button,.added-button{padding:6px 8px}}
