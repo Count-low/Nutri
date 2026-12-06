@@ -411,7 +411,10 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
 
   useEffect(()=>{
     if(!cameraLevelEnabled)return;
-    const onOrientation=(event:DeviceOrientationEvent)=>setCameraLevelAngle(typeof event.gamma==='number'?Math.max(-45,Math.min(45,event.gamma)):0);
+    const onOrientation=(event:DeviceOrientationEvent)=>{
+      const angle=typeof event.gamma==='number'?event.gamma:0;
+      setCameraLevelAngle(Math.max(-45,Math.min(45,angle)));
+    };
     window.addEventListener('deviceorientation',onOrientation);
     return()=>window.removeEventListener('deviceorientation',onOrientation);
   },[cameraLevelEnabled]);
@@ -1157,7 +1160,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
             </div>
             {cameraMessage&&<div className="chat-camera-message" role="status">{cameraMessage}</div>}
             {cameraGridEnabled&&<div className="camera-composition-grid" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i}/>)}</div>}
-            {cameraLevelEnabled&&<div className="camera-level-indicator" aria-hidden="true"><span style={{transform:"rotate("+cameraLevelAngle+"deg)"}}/><i/></div>}
+            {cameraLevelEnabled&&<div className={Math.abs(cameraLevelAngle)<=1.5?"camera-level-indicator is-level":"camera-level-indicator"} aria-hidden="true"><span style={{transform:"rotate("+cameraLevelAngle+"deg)"}}/><i/></div>}
+            {cameraRecording&&<div className="camera-recording-indicator" role="status"><i/> REC <strong>{String(Math.floor(cameraRecordingSeconds/60)).padStart(2,"0")}:{String(cameraRecordingSeconds%60).padStart(2,"0")}</strong></div>}}
             <div className="camera-side-tools camera-zoom-presets">
               <button type="button" className={Math.abs(cameraZoom-0.5)<0.08?"camera-zoom-preset is-active":"camera-zoom-preset"} onClick={()=>void changeCameraZoom(0.5)} disabled={!cameraReady||cameraRecording}>0.5×</button>
               <button type="button" className={Math.abs(cameraZoom-1)<0.08?"camera-zoom-preset is-active":"camera-zoom-preset"} onClick={()=>void changeCameraZoom(1)} disabled={!cameraReady||cameraRecording}>1×</button>
