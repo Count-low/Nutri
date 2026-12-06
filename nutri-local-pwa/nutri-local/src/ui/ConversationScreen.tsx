@@ -119,7 +119,6 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const cameraHoldTimerRef=useRef<number|null>(null);
   const cameraPointerActiveRef=useRef(false);
   const cameraLongPressRef=useRef(false);
-  const cameraPendingActionRef=useRef<'photo'|'video-not-ready'|null>(null);
   const cameraTooLargeRef=useRef(false);
   const cameraCancelledRef=useRef(false);
   const cameraMimeRef=useRef('video/mp4');
