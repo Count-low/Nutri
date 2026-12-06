@@ -107,7 +107,10 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const [cameraFlashSupported,setCameraFlashSupported]=useState(false);
   const [cameraFlashEnabled,setCameraFlashEnabled]=useState(false);
   const [cameraGridEnabled,setCameraGridEnabled]=useState(false);
+  const [cameraLevelEnabled,setCameraLevelEnabled]=useState(false);
+  const [cameraLevelAngle,setCameraLevelAngle]=useState(0);
   const [cameraFilter,setCameraFilter]=useState('original');
+  const [cameraFilterMenuOpen,setCameraFilterMenuOpen]=useState(false);
   const [cameraFacing,setCameraFacing]=useState<'environment'|'user'>('environment');
   const [cameraCapturePreview,setCameraCapturePreview]=useState<CameraCapturePreview|null>(null);
   const [cameraMessage,setCameraMessage]=useState('');
@@ -119,6 +122,11 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const cameraCaptureVideoRef=useRef<HTMLVideoElement|null>(null);
   const cameraStreamRef=useRef<MediaStream|null>(null);
   const cameraStreamReadyRef=useRef(false);
+  const cameraNativeZoomMinRef=useRef(1);
+  const cameraNativeZoomMaxRef=useRef(1);
+  const cameraPinchStartDistanceRef=useRef(0);
+  const cameraPinchStartZoomRef=useRef(1);
+  const cameraZoomUpdateAtRef=useRef(0);
   const cameraRecorderRef=useRef<MediaRecorder|null>(null);
   const cameraChunksRef=useRef<BlobPart[]>([]);
   const cameraChunkBytesRef=useRef(0);
@@ -352,19 +360,19 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
           const capabilities=videoTrack.getCapabilities() as MediaTrackCapabilities & {torch?:boolean};
           torchSupported=capabilities.torch===true;
         }
-        let supportedZoom:{min:number;max:number;step:number}|null=null;
+        let supportedZoom:{min:number;max:number;step:number}|null={min:0.5,max:4,step:0.05};
+        cameraNativeZoomMinRef.current=1;cameraNativeZoomMaxRef.current=1;
         if(videoTrack&&typeof videoTrack.getCapabilities==='function'){
           const capabilities=videoTrack.getCapabilities() as MediaTrackCapabilities & {zoom?:{min:number;max:number;step?:number}};
           const zoom=capabilities.zoom;
           if(zoom&&Number.isFinite(zoom.min)&&Number.isFinite(zoom.max)&&zoom.max>zoom.min){
-            supportedZoom={min:zoom.min,max:zoom.max,step:zoom.step&&zoom.step>0?zoom.step:0.1};
-            const initialZoom=Math.min(supportedZoom.max,Math.max(supportedZoom.min,1));
+            supportedZoom={min:0.5,max:zoom.max,step:zoom.step&&zoom.step>0?zoom.step:0.05};
+            cameraNativeZoomMinRef.current=zoom.min;cameraNativeZoomMaxRef.current=zoom.max;
+            const initialZoom=Math.min(zoom.max,Math.max(zoom.min,1));
             try{
               await videoTrack.applyConstraints({advanced:[{zoom:initialZoom} as MediaTrackConstraintSet]});
               if(!cancelled)setCameraZoom(initialZoom);
-            }catch{
-              supportedZoom=null;
-            }
+            }catch{cameraNativeZoomMaxRef.current=1;}
           }
         }
         if(!cancelled){
@@ -383,6 +391,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     };
     setCameraReady(false);
     setCameraZoomRange(null);
+    cameraNativeZoomMinRef.current=1;cameraNativeZoomMaxRef.current=1;
     setCameraZoom(1);
     setCameraFlashSupported(false);
     setCameraFlashEnabled(false);
@@ -642,17 +651,37 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   };
 
   const changeCameraZoom=async(value:number)=>{
-    const range=cameraZoomRange;
-    const track=cameraStreamRef.current?.getVideoTracks()[0];
-    if(!range||!track)return;
+    const range=cameraZoomRange;if(!range)return;
     const next=Math.min(range.max,Math.max(range.min,value));
-    try{
-      await track.applyConstraints({advanced:[{zoom:next} as MediaTrackConstraintSet]});
-      setCameraZoom(next);
-    }catch{
-      setCameraZoomRange(null);
-      setCameraMessage('Le réglage du zoom n’est pas disponible sur cet appareil.');
+    const track=cameraStreamRef.current?.getVideoTracks()[0];
+    if(track&&cameraNativeZoomMaxRef.current>1){
+      const hardwareZoom=Math.min(cameraNativeZoomMaxRef.current,Math.max(cameraNativeZoomMinRef.current,next));
+      try{await track.applyConstraints({advanced:[{zoom:hardwareZoom} as MediaTrackConstraintSet]});}catch{/* CSS zoom fallback */}
     }
+    setCameraZoom(next);
+  };
+  const cameraTouchDistance=(touches:TouchList)=>{
+    if(touches.length<2)return 0;
+    return Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+  };
+  const handleCameraTouchStart=(event:React.TouchEvent<HTMLDivElement>)=>{
+    if(event.touches.length===2){cameraPinchStartDistanceRef.current=cameraTouchDistance(event.touches);cameraPinchStartZoomRef.current=cameraZoom;}
+  };
+  const handleCameraTouchMove=(event:React.TouchEvent<HTMLDivElement>)=>{
+    if(event.touches.length!==2||!cameraPinchStartDistanceRef.current||cameraRecording)return;
+    event.preventDefault();
+    const now=Date.now();if(now-cameraZoomUpdateAtRef.current<45)return;cameraZoomUpdateAtRef.current=now;
+    void changeCameraZoom(cameraPinchStartZoomRef.current*cameraTouchDistance(event.touches)/cameraPinchStartDistanceRef.current);
+  };
+  const handleCameraTouchEnd=(event:React.TouchEvent<HTMLDivElement>)=>{if(event.touches.length<2)cameraPinchStartDistanceRef.current=0;};
+  const toggleCameraLevel=async()=>{
+    if(!cameraLevelEnabled){
+      try{
+        const orientation=DeviceOrientationEvent as unknown as {requestPermission?:()=>Promise<string>};
+        if(typeof orientation.requestPermission==='function'&&await orientation.requestPermission()!=='granted'){setCameraMessage('Autorise l’accès aux mouvements pour utiliser le niveau.');return;}
+      }catch{setCameraMessage('Le niveau n’est pas disponible sur cet appareil.');return;}
+    }
+    setCameraLevelEnabled(v=>!v);
   };
 
   const toggleCameraFlash=async()=>{
@@ -684,7 +713,6 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     }
     // Apply the selected look to the captured photo, matching the live viewfinder.
     const filterMap:Record<string,string>={original:'none',warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',vivid:'saturate(1.55) contrast(1.08)',fade:'contrast(.88) brightness(1.08) saturate(.72)'};
-    context.filter=filterMap[cameraFilter]??'none';
     // Mirror the selfie preview and the resulting selfie photo.
     if(cameraFacing==='user'){
       context.translate(canvas.width,0);
