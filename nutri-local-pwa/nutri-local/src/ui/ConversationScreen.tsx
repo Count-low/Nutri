@@ -376,6 +376,11 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     return()=>window.clearInterval(id);
   },[cameraRecording]);
 
+  useEffect(()=>{
+    if(!cameraCapturePreview)return;
+    return()=>URL.revokeObjectURL(cameraCapturePreview.url);
+  },[cameraCapturePreview?.url]);
+
   useEffect(()=>()=> {
     const recorder=recorderRef.current;
     if(recorder&&recorder.state==='recording')recorder.stop();
