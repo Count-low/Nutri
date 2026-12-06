@@ -1017,7 +1017,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       )}
 
       {cameraOpen&&<div className="chat-camera-overlay" role="dialog" aria-modal="true" aria-label="Caméra Nutri-Local">
-        <div className="chat-camera-stage">
+        <div className={cameraCapturePreview?"chat-camera-stage is-review":"chat-camera-stage"}>
           {cameraCapturePreview
             ?cameraCapturePreview.type==='photo'
               ?<img className="chat-camera-captured-image" src={cameraCapturePreview.url} alt="Photo prise avec la caméra"/>
