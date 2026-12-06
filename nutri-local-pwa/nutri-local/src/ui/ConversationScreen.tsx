@@ -1142,7 +1142,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
               :<video className="chat-camera-captured-video" src={cameraCapturePreview.url} autoPlay muted loop playsInline/>
             :<video
               ref={cameraCaptureVideoRef}
-              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'} style={{transform:'scale('+String(cameraNativeZoomMaxRef.current>1?(cameraZoom<cameraNativeZoomMinRef.current?cameraZoom/cameraNativeZoomMinRef.current:cameraZoom/Math.min(cameraZoom,cameraNativeZoomMaxRef.current)):cameraZoom)+')'}}
+              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'} style={{transform:'scaleX('+String(cameraFacing==='user'?-1:1)+') scale('+String(cameraNativeZoomMaxRef.current>1?(cameraZoom<cameraNativeZoomMinRef.current?cameraZoom/cameraNativeZoomMinRef.current:cameraZoom/Math.min(cameraZoom,cameraNativeZoomMaxRef.current)):cameraZoom)+')'}}
               autoPlay
               muted
               playsInline
