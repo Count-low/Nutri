@@ -1161,7 +1161,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
             {cameraMessage&&<div className="chat-camera-message" role="status">{cameraMessage}</div>}
             {cameraGridEnabled&&<div className="camera-composition-grid" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i}/>)}</div>}
             {cameraLevelEnabled&&<div className={Math.abs(cameraLevelAngle)<=1.5?"camera-level-indicator is-level":"camera-level-indicator"} aria-hidden="true"><span style={{transform:"rotate("+cameraLevelAngle+"deg)"}}/><i/></div>}
-            {cameraRecording&&<div className="camera-recording-indicator" role="status"><i/> REC <strong>{String(Math.floor(cameraRecordingSeconds/60)).padStart(2,"0")}:{String(cameraRecordingSeconds%60).padStart(2,"0")}</strong></div>}}
+            {cameraRecording&&<div className="camera-recording-indicator" role="status"><i/> REC <strong>{String(Math.floor(cameraRecordingSeconds/60)).padStart(2,"0")}:{String(cameraRecordingSeconds%60).padStart(2,"0")}</strong></div>}
             <div className="camera-side-tools camera-zoom-presets">
               <button type="button" className={Math.abs(cameraZoom-0.5)<0.08?"camera-zoom-preset is-active":"camera-zoom-preset"} onClick={()=>void changeCameraZoom(0.5)} disabled={!cameraReady||cameraRecording}>0.5×</button>
               <button type="button" className={Math.abs(cameraZoom-1)<0.08?"camera-zoom-preset is-active":"camera-zoom-preset"} onClick={()=>void changeCameraZoom(1)} disabled={!cameraReady||cameraRecording}>1×</button>
