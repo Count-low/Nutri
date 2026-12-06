@@ -102,6 +102,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const [cameraRecordingSeconds,setCameraRecordingSeconds]=useState(0);
   const [cameraOpen,setCameraOpen]=useState(false);
   const [cameraReady,setCameraReady]=useState(false);
+  const [cameraZoomRange,setCameraZoomRange]=useState<{min:number;max:number;step:number}|null>(null);
+  const [cameraZoom,setCameraZoom]=useState(1);
   const [cameraFacing,setCameraFacing]=useState<'environment'|'user'>('environment');
   const [cameraCapturePreview,setCameraCapturePreview]=useState<CameraCapturePreview|null>(null);
   const [cameraMessage,setCameraMessage]=useState('');
@@ -339,7 +341,25 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
         video.muted=true;
         video.playsInline=true;
         await video.play();
+
+        const videoTrack=stream.getVideoTracks()[0];
+        let supportedZoom:{min:number;max:number;step:number}|null=null;
+        if(videoTrack&&typeof videoTrack.getCapabilities==='function'){
+          const capabilities=videoTrack.getCapabilities() as MediaTrackCapabilities & {zoom?:{min:number;max:number;step?:number}};
+          const zoom=capabilities.zoom;
+          if(zoom&&Number.isFinite(zoom.min)&&Number.isFinite(zoom.max)&&zoom.max>zoom.min){
+            supportedZoom={min:zoom.min,max:zoom.max,step:zoom.step&&zoom.step>0?zoom.step:0.1};
+            const initialZoom=Math.min(supportedZoom.max,Math.max(supportedZoom.min,1));
+            try{
+              await videoTrack.applyConstraints({advanced:[{zoom:initialZoom} as MediaTrackConstraintSet]});
+              if(!cancelled)setCameraZoom(initialZoom);
+            }catch{
+              supportedZoom=null;
+            }
+          }
+        }
         if(!cancelled){
+          setCameraZoomRange(supportedZoom);
           cameraStreamReadyRef.current=true;
           setCameraReady(true);
         }
@@ -351,6 +371,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       }
     };
     setCameraReady(false);
+    setCameraZoomRange(null);
+    setCameraZoom(1);
     cameraStreamReadyRef.current=false;
     void open();
     return()=>{
@@ -358,6 +380,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       stream?.getTracks().forEach(track=>track.stop());
       if(cameraStreamRef.current===stream)cameraStreamRef.current=null;
       cameraStreamReadyRef.current=false;
+      setCameraZoomRange(null);
       const video=cameraCaptureVideoRef.current;
       if(video?.srcObject===stream)video.srcObject=null;
       setCameraReady(false);
@@ -603,6 +626,20 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     setCameraRecording(false);
     setCameraRecordingSeconds(0);
     setCameraOpen(false);
+  };
+
+  const changeCameraZoom=async(value:number)=>{
+    const range=cameraZoomRange;
+    const track=cameraStreamRef.current?.getVideoTracks()[0];
+    if(!range||!track)return;
+    const next=Math.min(range.max,Math.max(range.min,value));
+    try{
+      await track.applyConstraints({advanced:[{zoom:next} as MediaTrackConstraintSet]});
+      setCameraZoom(next);
+    }catch{
+      setCameraZoomRange(null);
+      setCameraMessage('Le réglage du zoom n’est pas disponible sur cet appareil.');
+    }
   };
 
   const takeCameraPhoto=async()=>{
@@ -1021,7 +1058,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
           {cameraCapturePreview
             ?cameraCapturePreview.type==='photo'
               ?<img className="chat-camera-captured-image" src={cameraCapturePreview.url} alt="Photo prise avec la caméra"/>
-              :<video className="chat-camera-captured-video" src={cameraCapturePreview.url} controls playsInline/>
+              :<video className="chat-camera-captured-video" src={cameraCapturePreview.url} autoPlay muted loop playsInline/>
             :<video
               ref={cameraCaptureVideoRef}
               className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'}
@@ -1035,14 +1072,14 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
               ?<><span className="chat-camera-rec-dot"/> ENREGISTREMENT · {cameraRecordingSeconds}s</>
               :'Appuie pour une photo · Maintiens pour filmer'}
           </div>}
-          <div className="chat-camera-topbar">
-            <button type="button" className="chat-camera-close" onClick={closeCamera} aria-label="Fermer la caméra">×</button>
-            <div className="chat-camera-title">{cameraCapturePreview?'Prévisualisation':'Caméra'}</div>
-            {!cameraCapturePreview
-              ?<button type="button" className="chat-camera-switch" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(current=>current==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Changer de caméra" title="Changer de caméra">↻</button>
-              :<span className="chat-camera-switch-placeholder"/>}
-          </div>
-          {cameraMessage&&<div className="chat-camera-message" role="status">{cameraMessage}</div>}
+          {!cameraCapturePreview&&<>
+            <div className="chat-camera-topbar">
+              <button type="button" className="chat-camera-close" onClick={closeCamera} aria-label="Fermer la caméra">×</button>
+              <div className="chat-camera-title">Caméra</div>
+              <button type="button" className="chat-camera-switch" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(current=>current==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Changer de caméra" title="Changer de caméra">↻</button>
+            </div>
+            {cameraMessage&&<div className="chat-camera-message" role="status">{cameraMessage}</div>}
+          </>}
           {cameraCapturePreview
             ?<div className="chat-camera-review-actions">
               <button type="button" className="chat-camera-retake" onClick={retakeCameraMedia} disabled={sending}>Reprendre</button>
@@ -1051,6 +1088,10 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
               </button>
             </div>
             :<div className="chat-camera-controls">
+              {cameraZoomRange&&<label className="chat-camera-zoom-control">
+                <span>{cameraZoom.toFixed(1)}×</span>
+                <input type="range" min={cameraZoomRange.min} max={cameraZoomRange.max} step={cameraZoomRange.step} value={cameraZoom} onChange={event=>void changeCameraZoom(Number(event.target.value))} disabled={cameraRecording} aria-label="Zoom de la caméra"/>
+              </label>}
               <button type="button" className="chat-camera-gallery" onClick={()=>{closeCamera();galleryInputRef.current?.click();}} disabled={!cameraReady||cameraRecording} aria-label="Choisir dans la galerie">▧</button>
               <button
                 type="button"
