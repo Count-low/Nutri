@@ -738,6 +738,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     }else{
       context.drawImage(video,0,0,canvas.width,canvas.height);
     }
+    // Reset the canvas transform before mirroring the final portrait image.
+    context.setTransform(1,0,0,1,0,0);
     // Mirror the selfie photo in its final portrait coordinate space.
     if(cameraFacing==='user'){
       const mirror=document.createElement('canvas');mirror.width=canvas.width;mirror.height=canvas.height;
