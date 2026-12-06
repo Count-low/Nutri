@@ -1626,3 +1626,109 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
   border-radius:9px;background:color-mix(in srgb,var(--accent) 11%,var(--surface));
   color:var(--accent);font-size:9px;font-weight:800
 }
+
+
+/* Appareil photo type Snapchat : viseur plein écran, capture puis validation avant envoi. */
+.chat-camera-overlay{
+  position:fixed;inset:0;z-index:320;display:flex;align-items:stretch;justify-content:center;
+  width:100%;height:100dvh;min-height:100%;overflow:hidden;
+  background:#050605;color:#fff;overscroll-behavior:contain;
+}
+.chat-camera-stage{
+  position:relative;display:flex;flex-direction:column;justify-content:space-between;
+  width:100%;max-width:760px;height:100%;min-height:0;overflow:hidden;
+  background:#050605;
+}
+.chat-camera-live,.chat-camera-captured-image,.chat-camera-captured-video{
+  position:absolute;inset:0;display:block;width:100%;height:100%;
+  object-fit:cover;background:#050605;
+}
+.chat-camera-live.is-selfie{transform:scaleX(-1)}
+.chat-camera-captured-image,.chat-camera-captured-video{object-fit:contain}
+.chat-camera-topbar{
+  position:absolute;top:0;left:0;right:0;z-index:4;
+  display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:12px;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 16px;
+  background:linear-gradient(180deg,#0009 0%,#0003 70%,transparent 100%);
+}
+.chat-camera-close,.chat-camera-switch,.chat-camera-switch-placeholder{
+  display:grid;place-items:center;width:42px;min-width:42px;height:42px;min-height:42px;
+  padding:0;border:1px solid #ffffff48;border-radius:50%;
+  background:#101510a8;color:#fff;font-size:25px;line-height:1;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+.chat-camera-switch{font-size:23px}
+.chat-camera-title{text-align:center;color:#fff;font-size:13px;font-weight:850;letter-spacing:.02em;text-shadow:0 1px 5px #000b}
+.chat-camera-live-hint{
+  position:absolute;left:50%;bottom:calc(145px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:7px;
+  max-width:calc(100% - 40px);padding:8px 13px;border:1px solid #ffffff30;border-radius:999px;
+  background:#080a08a6;color:#fff;font-size:10px;font-weight:750;white-space:nowrap;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+.chat-camera-rec-dot{width:8px;height:8px;border-radius:50%;background:#ff4545;box-shadow:0 0 0 4px #ff454533}
+.chat-camera-loading{
+  position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  color:#fff;font-size:12px;text-align:center
+}
+.chat-camera-spinner{
+  width:33px;height:33px;border:3px solid #ffffff36;border-top-color:#fff;border-radius:50%;
+  animation:chat-camera-spin .8s linear infinite
+}
+@keyframes chat-camera-spin{to{transform:rotate(360deg)}}
+.chat-camera-message{
+  position:absolute;z-index:5;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 67px);
+  padding:10px 13px;border:1px solid #ffffff38;border-radius:12px;
+  background:#131713dd;color:#fff;font-size:11px;line-height:1.45;text-align:center;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)
+}
+.chat-camera-controls{
+  position:absolute;left:0;right:0;bottom:0;z-index:4;
+  display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;justify-items:center;gap:12px;
+  padding:20px 24px calc(env(safe-area-inset-bottom,0px) + 24px);
+  background:linear-gradient(0deg,#000b 0%,#0005 72%,transparent 100%)
+}
+.chat-camera-gallery,.chat-camera-switch-bottom{
+  display:grid;place-items:center;width:48px;min-width:48px;height:48px;min-height:48px;
+  padding:0;border:1px solid #ffffff70;border-radius:50%;background:#131713bd;color:#fff;font-size:22px;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+.chat-camera-shutter{
+  position:relative;display:grid;place-items:center;width:82px;min-width:82px;height:82px;min-height:82px;
+  padding:0;border:4px solid #fff;border-radius:50%;background:#ffffff25;
+  box-shadow:0 3px 20px #0006;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  transition:transform .12s ease,border-color .12s ease,background .12s ease
+}
+.chat-camera-shutter>span{
+  display:block;width:62px;height:62px;border-radius:50%;background:#fff;
+  transition:all .13s ease
+}
+.chat-camera-shutter:active{transform:scale(.94)}
+.chat-camera-shutter.is-recording{border-color:#ff5757;background:#ff575733}
+.chat-camera-shutter.is-recording>span{width:28px;height:28px;border-radius:7px;background:#ff5757}
+.chat-camera-shutter:disabled{opacity:.35}
+.chat-camera-review-actions{
+  position:absolute;left:0;right:0;bottom:0;z-index:4;
+  display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:12px;
+  padding:22px 18px calc(env(safe-area-inset-bottom,0px) + 24px);
+  background:linear-gradient(0deg,#000d 0%,#0007 70%,transparent 100%)
+}
+.chat-camera-retake,.chat-camera-send{
+  display:flex;align-items:center;justify-content:center;min-height:52px;padding:10px 14px;
+  border:1px solid #ffffff65;border-radius:15px;background:#202620ed;color:#fff;
+  font-size:12px;font-weight:850
+}
+.chat-camera-send{border-color:#7ee0b0;background:#9be7bd;color:#10271a}
+.chat-camera-retake:disabled,.chat-camera-send:disabled{opacity:.4}
+.chat-camera-overlay button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(min-width:700px){
+  .chat-camera-stage{border-left:1px solid #ffffff18;border-right:1px solid #ffffff18}
+  .chat-camera-topbar{padding-left:22px;padding-right:22px}
+  .chat-camera-controls,.chat-camera-review-actions{padding-bottom:30px}
+}
+@media(max-height:560px){
+  .chat-camera-controls{padding-top:10px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+  .chat-camera-shutter{width:68px;min-width:68px;height:68px;min-height:68px}
+  .chat-camera-shutter>span{width:50px;height:50px}
+  .chat-camera-live-hint{bottom:calc(105px + env(safe-area-inset-bottom,0px))}
+}
