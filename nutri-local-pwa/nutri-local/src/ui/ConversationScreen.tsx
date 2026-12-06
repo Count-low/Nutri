@@ -104,6 +104,10 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const [cameraReady,setCameraReady]=useState(false);
   const [cameraZoomRange,setCameraZoomRange]=useState<{min:number;max:number;step:number}|null>(null);
   const [cameraZoom,setCameraZoom]=useState(1);
+  const [cameraFlashSupported,setCameraFlashSupported]=useState(false);
+  const [cameraFlashEnabled,setCameraFlashEnabled]=useState(false);
+  const [cameraGridEnabled,setCameraGridEnabled]=useState(false);
+  const [cameraFilter,setCameraFilter]=useState('original');
   const [cameraFacing,setCameraFacing]=useState<'environment'|'user'>('environment');
   const [cameraCapturePreview,setCameraCapturePreview]=useState<CameraCapturePreview|null>(null);
   const [cameraMessage,setCameraMessage]=useState('');
@@ -343,6 +347,11 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
         await video.play();
 
         const videoTrack=stream.getVideoTracks()[0];
+        let torchSupported=false;
+        if(videoTrack&&typeof videoTrack.getCapabilities==='function'){
+          const capabilities=videoTrack.getCapabilities() as MediaTrackCapabilities & {torch?:boolean};
+          torchSupported=capabilities.torch===true;
+        }
         let supportedZoom:{min:number;max:number;step:number}|null=null;
         if(videoTrack&&typeof videoTrack.getCapabilities==='function'){
           const capabilities=videoTrack.getCapabilities() as MediaTrackCapabilities & {zoom?:{min:number;max:number;step?:number}};
@@ -360,6 +369,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
         }
         if(!cancelled){
           setCameraZoomRange(supportedZoom);
+          setCameraFlashSupported(torchSupported);
+          setCameraFlashEnabled(false);
           cameraStreamReadyRef.current=true;
           setCameraReady(true);
         }
@@ -373,6 +384,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     setCameraReady(false);
     setCameraZoomRange(null);
     setCameraZoom(1);
+    setCameraFlashSupported(false);
+    setCameraFlashEnabled(false);
     cameraStreamReadyRef.current=false;
     void open();
     return()=>{
@@ -642,6 +655,19 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     }
   };
 
+  const toggleCameraFlash=async()=>{
+    const track=cameraStreamRef.current?.getVideoTracks()[0];
+    if(!track||!cameraFlashSupported)return;
+    const next=!cameraFlashEnabled;
+    try{
+      await track.applyConstraints({advanced:[{torch:next} as MediaTrackConstraintSet]});
+      setCameraFlashEnabled(next);
+    }catch{
+      setCameraFlashSupported(false);
+      setCameraMessage('Le flash continu n’est pas disponible sur cet appareil.');
+    }
+  };
+
   const takeCameraPhoto=async()=>{
     const video=cameraCaptureVideoRef.current;
     if(!cameraReady||!video||video.videoWidth===0||video.videoHeight===0){
@@ -656,6 +682,9 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       setCameraMessage('Impossible de préparer la photo.');
       return;
     }
+    // Apply the selected look to the captured photo, matching the live viewfinder.
+    const filterMap:Record<string,string>={original:'none',warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',vivid:'saturate(1.55) contrast(1.08)',fade:'contrast(.88) brightness(1.08) saturate(.72)'};
+    context.filter=filterMap[cameraFilter]??'none';
     // Mirror the selfie preview and the resulting selfie photo.
     if(cameraFacing==='user'){
       context.translate(canvas.width,0);
@@ -1061,7 +1090,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
               :<video className="chat-camera-captured-video" src={cameraCapturePreview.url} autoPlay muted loop playsInline/>
             :<video
               ref={cameraCaptureVideoRef}
-              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'}
+              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'} style={{filter:({original:"none",warm:"sepia(.22) saturate(1.2)",mono:"grayscale(1)",vivid:"saturate(1.55) contrast(1.08)",fade:"contrast(.88) brightness(1.08) saturate(.72)"} as Record<string,string>)[cameraFilter]??"none"}}
               autoPlay
               muted
               playsInline
@@ -1069,44 +1098,69 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
           {!cameraCapturePreview&&!cameraReady&&!cameraMessage&&<div className="chat-camera-loading"><span className="chat-camera-spinner"/><strong>Ouverture de la caméra…</strong></div>}
           {!cameraCapturePreview&&cameraReady&&<div className="chat-camera-live-hint">
             {cameraRecording
-              ?<><span className="chat-camera-rec-dot"/> ENREGISTREMENT · {cameraRecordingSeconds}s</>
-              :'Appuie pour une photo · Maintiens pour filmer'}
+              ?<><span className="chat-camera-rec-dot"/> {cameraRecordingSeconds}s · ENREGISTREMENT</>
+              :'Appui court : photo · Maintien : vidéo'}
           </div>}
           {!cameraCapturePreview&&<>
-            <div className="chat-camera-topbar">
+            <div className="chat-camera-topbar camera-topbar-snap">
               <button type="button" className="chat-camera-close" onClick={closeCamera} aria-label="Fermer la caméra">×</button>
-              <div className="chat-camera-title">Caméra</div>
-              <button type="button" className="chat-camera-switch" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(current=>current==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Changer de caméra" title="Changer de caméra">↻</button>
+              <span className="camera-topbar-title">NUTRI CAM</span>
+              <div className="camera-topbar-tools">
+                {cameraFlashSupported&&<button type="button" className={cameraFlashEnabled?'camera-tool-button is-active':'camera-tool-button'} onClick={()=>void toggleCameraFlash()} aria-label={cameraFlashEnabled?'Désactiver le flash':'Activer le flash'}>ϟ</button>}
+                <button type="button" className={cameraGridEnabled?'camera-tool-button is-active':'camera-tool-button'} onClick={()=>setCameraGridEnabled(v=>!v)} aria-label="Afficher la grille">▦</button>
+              </div>
             </div>
             {cameraMessage&&<div className="chat-camera-message" role="status">{cameraMessage}</div>}
+            {cameraGridEnabled&&<div className="camera-composition-grid" aria-hidden="true"><i/><i/><i/><i/></div>}
+            <div className="camera-side-tools">
+              <button type="button" className="camera-tool-button" onClick={()=>void changeCameraZoom(Math.max(cameraZoomRange?.min??1,cameraZoom-0.2))} disabled={!cameraZoomRange||cameraRecording} aria-label="Dézoomer">−</button>
+              <span>{cameraZoom.toFixed(1)}×</span>
+              <button type="button" className="camera-tool-button" onClick={()=>void changeCameraZoom(Math.min(cameraZoomRange?.max??1,cameraZoom+0.2))} disabled={!cameraZoomRange||cameraRecording} aria-label="Zoomer">+</button>
+              <button type="button" className="camera-tool-button" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(v=>v==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Changer de caméra">↻</button>
+            </div>
           </>}
           {cameraCapturePreview
             ?<div className="chat-camera-review-actions">
               <button type="button" className="chat-camera-retake" onClick={retakeCameraMedia} disabled={sending}>Reprendre</button>
               <button type="button" className="chat-camera-send" onClick={()=>void sendCameraMedia()} disabled={sending}>
-                {sending?'Envoi…':cameraCapturePreview.type==='photo'?'Envoyer la photo':'Envoyer la vidéo'}
+                {sending?'Envoi…':cameraCapturePreview.type==='photo'?'Envoyer':'Envoyer'}
               </button>
             </div>
-            :<div className="chat-camera-controls">
-              {cameraZoomRange&&<label className="chat-camera-zoom-control">
-                <span>{cameraZoom.toFixed(1)}×</span>
-                <input type="range" min={cameraZoomRange.min} max={cameraZoomRange.max} step={cameraZoomRange.step} value={cameraZoom} onChange={event=>void changeCameraZoom(Number(event.target.value))} disabled={cameraRecording} aria-label="Zoom de la caméra"/>
-              </label>}
-              <button type="button" className="chat-camera-gallery" onClick={()=>{closeCamera();galleryInputRef.current?.click();}} disabled={!cameraReady||cameraRecording} aria-label="Choisir dans la galerie">▧</button>
-              <button
-                type="button"
-                className={cameraRecording?'chat-camera-shutter is-recording':'chat-camera-shutter'}
-                onPointerDown={startCameraShutter}
-                onPointerUp={finishCameraShutter}
-                onPointerCancel={cancelCameraShutter}
-                onContextMenu={event=>event.preventDefault()}
-                onClick={event=>{if(event.detail===0&&cameraReady&&!cameraRecording)void takeCameraPhoto();}}
-                disabled={!cameraReady&&!cameraRecording}
-                aria-label="Appui court pour prendre une photo, maintien pour enregistrer une vidéo"
-                title="Appuie pour une photo · Maintiens pour une vidéo"
-              ><span/></button>
-              <button type="button" className="chat-camera-switch-bottom" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(current=>current==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Retourner la caméra">↻</button>
-            </div>}
+            :<div className="chat-camera-controls camera-controls-snap">
+              <div className="camera-filter-strip" role="group" aria-label="Filtres photo">
+                {[
+                  {id:'original',label:'Original',css:'none'},
+                  {id:'warm',label:'Chaud',css:'sepia(.22) saturate(1.2)'},
+                  {id:'mono',label:'N&B',css:'grayscale(1)'},
+                  {id:'vivid',label:'Vif',css:'saturate(1.55) contrast(1.08)'},
+                  {id:'fade',label:'Doux',css:'contrast(.88) brightness(1.08) saturate(.72)'}
+                ].map(item=><button type="button" key={item.id} className={cameraFilter===item.id?'camera-filter-chip is-selected':'camera-filter-chip'} onClick={()=>setCameraFilter(item.id)} disabled={!cameraReady||cameraRecording}>
+                  <span className="camera-filter-swatch" style={{filter:item.css}}/>
+                  <small>{item.label}</small>
+                </button>)}
+              </div>
+              <div className="camera-bottom-row">
+                <button type="button" className="chat-camera-gallery camera-gallery-snap" onClick={()=>{closeCamera();galleryInputRef.current?.click();}} disabled={!cameraReady||cameraRecording} aria-label="Ouvrir la galerie">
+                  <span>▧</span><small>Galerie</small>
+                </button>
+                <button
+                  type="button"
+                  className={cameraRecording?'chat-camera-shutter is-recording':'chat-camera-shutter'}
+                  onPointerDown={startCameraShutter}
+                  onPointerUp={finishCameraShutter}
+                  onPointerCancel={cancelCameraShutter}
+                  onContextMenu={event=>event.preventDefault()}
+                  onClick={event=>{if(event.detail===0&&cameraReady&&!cameraRecording)void takeCameraPhoto();}}
+                  disabled={!cameraReady&&!cameraRecording}
+                  aria-label="Appui court pour prendre une photo, maintien pour enregistrer une vidéo"
+                  title="Appuie pour une photo · Maintiens pour une vidéo"
+                ><span/></button>
+                <button type="button" className="chat-camera-switch-bottom camera-switch-snap" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(v=>v==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Retourner la caméra">
+                  <span>↻</span><small>Retourner</small>
+                </button>
+              </div>
+              <div className="camera-mode-caption">PHOTO <span>•</span> Maintiens le déclencheur pour filmer</div>
+            </div>
         </div>
       </div>}
 
