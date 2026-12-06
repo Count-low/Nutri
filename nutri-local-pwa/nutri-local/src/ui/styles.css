@@ -2340,3 +2340,6 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
 .camera-review-filter-panel .camera-filter-swatch{width:38px;height:38px}
 .chat-camera-stage:not(.is-review) .chat-camera-live-hint{display:none!important}
 @media(max-height:700px){.camera-zoom-presets{bottom:calc(env(safe-area-inset-bottom,0px) + 165px)!important}}
+
+/* Avoid the apparent default crop/zoom: preserve the complete camera sensor frame. */
+.chat-camera-stage:not(.is-review) .chat-camera-live{object-fit:contain!important;background:#050505!important}
