@@ -2288,3 +2288,55 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
   .chat-camera-stage:not(.is-review) .chat-camera-controls.camera-controls-snap{gap:7px}
   .chat-camera-stage:not(.is-review) .chat-camera-shutter{width:70px!important;height:70px!important}
 }
+
+
+/* Camera controls refinement: compact zoom presets and accurate 3x3 composition grid. */
+.chat-camera-stage{touch-action:none!important}
+.chat-camera-stage:not(.is-review) .chat-camera-live{transform-origin:center center!important;transition:transform 40ms linear}
+.camera-zoom-presets{
+  top:auto!important;right:12px!important;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 190px)!important;
+  transform:none!important;gap:8px!important
+}
+.camera-zoom-preset{
+  min-width:48px;height:34px;padding:0 9px;border:1px solid #ffffff85;border-radius:20px;
+  background:#08080870;color:#fff;font-size:12px;font-weight:800;
+  box-shadow:0 2px 10px #0004;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)
+}
+.camera-zoom-preset.is-active{background:#fff;color:#111;border-color:#fff}
+.camera-composition-grid{
+  position:absolute!important;inset:0!important;z-index:5!important;pointer-events:none!important;
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-template-rows:repeat(3,minmax(0,1fr))!important;width:100%!important;height:100%!important
+}
+.camera-composition-grid i{border:0!important;border-right:1px solid #ffffff85!important;border-bottom:1px solid #ffffff85!important}
+.camera-composition-grid i:nth-child(3n){border-right:0!important}
+.camera-composition-grid i:nth-last-child(-n+3){border-bottom:0!important}
+.camera-level-indicator{
+  position:absolute;left:15%;right:15%;top:50%;height:40px;z-index:7;pointer-events:none;
+  display:flex;align-items:center;justify-content:center
+}
+.camera-level-indicator span{
+  position:absolute;left:0;right:0;height:2px;background:#ffffffdf;
+  box-shadow:0 0 3px #000,0 0 8px #0008;transform-origin:center
+}
+.camera-level-indicator i{
+  width:12px;height:12px;border:2px solid #fff;border-radius:50%;
+  background:#38d878;box-shadow:0 1px 5px #000
+}
+.camera-review-filter-toggle{
+  position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 100px);
+  transform:translateX(-50%);z-index:26;padding:10px 18px;border:1px solid #ffffff8a;
+  border-radius:22px;background:#08080875;color:#fff;font-size:13px;font-weight:800;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)
+}
+.camera-review-filter-panel{
+  position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 154px);
+  z-index:27;display:flex;justify-content:center;gap:7px;padding:12px 8px;
+  border:1px solid #ffffff30;border-radius:20px;background:#090909a8;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+.camera-review-filter-panel .camera-filter-chip{flex:1 1 0;min-width:0}
+.camera-review-filter-panel .camera-filter-swatch{width:38px;height:38px}
+.chat-camera-stage:not(.is-review) .chat-camera-live-hint{display:none!important}
+@media(max-height:700px){.camera-zoom-presets{bottom:calc(env(safe-area-inset-bottom,0px) + 165px)!important}}
