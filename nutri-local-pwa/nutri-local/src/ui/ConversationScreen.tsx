@@ -1160,7 +1160,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
                 </button>
               </div>
               <div className="camera-mode-caption">PHOTO <span>•</span> Maintiens le déclencheur pour filmer</div>
-            </div>
+            </div>}
         </div>
       </div>}
 
