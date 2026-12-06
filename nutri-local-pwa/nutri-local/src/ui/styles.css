@@ -2343,3 +2343,37 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
 
 /* Avoid the apparent default crop/zoom: preserve the complete camera sensor frame. */
 .chat-camera-stage:not(.is-review) .chat-camera-live{object-fit:contain!important;background:#050505!important}
+
+
+/* Final viewfinder framing: fill the portrait screen instead of letterboxing the sensor image. */
+.chat-camera-stage:not(.is-review) .chat-camera-live{
+  object-fit:cover!important;object-position:center center!important;
+  background:transparent!important;max-width:none!important;max-height:none!important;
+}
+.chat-camera-stage:not(.is-review){background:#050505!important}
+.camera-level-indicator span{
+  background:#f4f4f4!important;transition:background-color .12s ease,box-shadow .12s ease;
+}
+.camera-level-indicator.is-level span{
+  background:#27e66b!important;
+  box-shadow:0 0 4px #27e66b,0 0 12px #27e66b99!important;
+}
+.camera-level-indicator.is-level i{
+  background:#27e66b!important;border-color:#27e66b!important;
+  box-shadow:0 0 9px #27e66b99!important;
+}
+.camera-recording-indicator{
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + 82px);left:50%;
+  transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:8px;
+  padding:8px 13px;border:1px solid #ff555577;border-radius:22px;
+  background:#160707c9;color:#fff;font-size:12px;font-weight:850;letter-spacing:1px;
+  box-shadow:0 3px 14px #0005;pointer-events:none;
+}
+.camera-recording-indicator i{
+  width:9px;height:9px;border-radius:50%;background:#ff3434;
+  box-shadow:0 0 0 4px #ff343433;animation:camera-recording-pulse 1s infinite;
+}
+.camera-recording-indicator strong{font-variant-numeric:tabular-nums;letter-spacing:.5px}
+@keyframes camera-recording-pulse{50%{opacity:.45}}
+.chat-camera-shutter.is-recording{border-color:#ff3434!important}
+.chat-camera-shutter.is-recording span{background:#ff3434!important;border-radius:9px!important;transform:scale(.62)}
