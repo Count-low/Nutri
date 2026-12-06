@@ -102,6 +102,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const [cameraRecordingSeconds,setCameraRecordingSeconds]=useState(0);
   const [cameraOpen,setCameraOpen]=useState(false);
   const [cameraReady,setCameraReady]=useState(false);
+  const [cameraSensorLandscape,setCameraSensorLandscape]=useState(false);
   const [cameraZoomRange,setCameraZoomRange]=useState<{min:number;max:number;step:number}|null>(null);
   const [cameraZoom,setCameraZoom]=useState(1);
   const [cameraFlashSupported,setCameraFlashSupported]=useState(false);
@@ -353,6 +354,9 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
         video.muted=true;
         video.playsInline=true;
         await video.play();
+        // Some iPhone/Safari camera tracks expose a landscape sensor frame even
+        // while the phone is held upright. Rotate the preview, not the pixels by cropping.
+        setCameraSensorLandscape(video.videoWidth>video.videoHeight);
 
         const videoTrack=stream.getVideoTracks()[0];
         let torchSupported=false;
@@ -715,9 +719,10 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       setCameraMessage('La caméra n’est pas encore prête. Réessaie dans un instant.');
       return;
     }
+    const sensorLandscape=video.videoWidth>video.videoHeight;
     const canvas=document.createElement('canvas');
-    canvas.width=video.videoWidth;
-    canvas.height=video.videoHeight;
+    canvas.width=sensorLandscape?video.videoHeight:video.videoWidth;
+    canvas.height=sensorLandscape?video.videoWidth:video.videoHeight;
     const context=canvas.getContext('2d');
     if(!context){
       setCameraMessage('Impossible de préparer la photo.');
@@ -725,12 +730,20 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     }
     // Apply the selected look to the captured photo, matching the live viewfinder.
     const filterMap:Record<string,string>={original:'none',warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',vivid:'saturate(1.55) contrast(1.08)',fade:'contrast(.88) brightness(1.08) saturate(.72)'};
-    // Mirror the selfie preview and the resulting selfie photo.
-    if(cameraFacing==='user'){
+    // Rotate landscape sensor output into portrait without cropping or enlarging it.
+    if(sensorLandscape){
       context.translate(canvas.width,0);
-      context.scale(-1,1);
+      context.rotate(Math.PI/2);
+      context.drawImage(video,0,0,video.videoWidth,video.videoHeight);
+    }else{
+      context.drawImage(video,0,0,canvas.width,canvas.height);
     }
-    context.drawImage(video,0,0,canvas.width,canvas.height);
+    // Mirror the selfie photo in its final portrait coordinate space.
+    if(cameraFacing==='user'){
+      const mirror=document.createElement('canvas');mirror.width=canvas.width;mirror.height=canvas.height;
+      const mirrorContext=mirror.getContext('2d');
+      if(mirrorContext){mirrorContext.translate(canvas.width,0);mirrorContext.scale(-1,1);mirrorContext.drawImage(canvas,0,0);context.clearRect(0,0,canvas.width,canvas.height);context.drawImage(mirror,0,0);}
+    }
     const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.9));
     if(!blob){
       setCameraMessage('La capture photo a échoué.');
@@ -1142,7 +1155,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
               :<video className="chat-camera-captured-video" src={cameraCapturePreview.url} autoPlay muted loop playsInline/>
             :<video
               ref={cameraCaptureVideoRef}
-              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'} style={{transform:'scaleX('+String(cameraFacing==='user'?-1:1)+') scale('+String(cameraNativeZoomMaxRef.current>1?(cameraZoom<cameraNativeZoomMinRef.current?cameraZoom/cameraNativeZoomMinRef.current:cameraZoom/Math.min(cameraZoom,cameraNativeZoomMaxRef.current)):cameraZoom)+')'}}
+              className={'chat-camera-live'+(cameraFacing==='user'?' is-selfie':'')+(cameraSensorLandscape?' is-sensor-landscape':'')} style={{transform:(cameraSensorLandscape?'translate(-50%,-50%) rotate(90deg) ':'')+(cameraFacing==='user'?'scaleX(-1) ':'')+'scale('+String(cameraNativeZoomMaxRef.current>1?(cameraZoom<cameraNativeZoomMinRef.current?cameraZoom/cameraNativeZoomMinRef.current:cameraZoom/Math.min(cameraZoom,cameraNativeZoomMaxRef.current)):cameraZoom)+')'}}
               autoPlay
               muted
               playsInline
