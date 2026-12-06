@@ -39,6 +39,11 @@ interface MediaPreview {
   url: string;
   viewCount: number;
 }
+interface CameraCapturePreview {
+  type: 'photo'|'video';
+  file: File;
+  url: string;
+}
 const dateTime = (value: string) => new Intl.DateTimeFormat('fr-FR', {
   day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
 }).format(new Date(value));
@@ -95,6 +100,11 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   const [recordingSeconds,setRecordingSeconds]=useState(0);
   const [cameraRecording,setCameraRecording]=useState(false);
   const [cameraRecordingSeconds,setCameraRecordingSeconds]=useState(0);
+  const [cameraOpen,setCameraOpen]=useState(false);
+  const [cameraReady,setCameraReady]=useState(false);
+  const [cameraFacing,setCameraFacing]=useState<'environment'|'user'>('environment');
+  const [cameraCapturePreview,setCameraCapturePreview]=useState<CameraCapturePreview|null>(null);
+  const [cameraMessage,setCameraMessage]=useState('');
   const [attachmentMenuOpen,setAttachmentMenuOpen]=useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const messageListRef=useRef<HTMLDivElement|null>(null);
@@ -296,6 +306,65 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     return()=>window.clearInterval(id);
   },[recording]);
 
+  // The camera is opened only inside the visible full-screen viewfinder.
+  useEffect(()=>{
+    if(!cameraOpen||cameraCapturePreview)return;
+    let cancelled=false;
+    let stream:MediaStream|null=null;
+    const constraints:MediaStreamConstraints={
+      video:{
+        facingMode:{ideal:cameraFacing},
+        width:{ideal:1080},
+        height:{ideal:1920}
+      },
+      audio:true
+    };
+    const open=async()=>{
+      try{
+        if(!navigator.mediaDevices?.getUserMedia)throw new Error('La caméra nécessite Safari récent et une connexion HTTPS.');
+        try{
+          stream=await navigator.mediaDevices.getUserMedia(constraints);
+        }catch(audioError){
+          // A denied microphone should not prevent taking photos or silent videos.
+          stream=await navigator.mediaDevices.getUserMedia({...constraints,audio:false});
+          if(!cancelled)setCameraMessage('Microphone indisponible : la vidéo sera enregistrée sans son.');
+        }
+        if(cancelled){
+          stream.getTracks().forEach(track=>track.stop());
+          return;
+        }
+        cameraStreamRef.current=stream;
+        const video=cameraCaptureVideoRef.current;
+        if(!video)throw new Error('Aperçu caméra indisponible.');
+        video.srcObject=stream;
+        video.muted=true;
+        video.playsInline=true;
+        await video.play();
+        if(!cancelled){
+          cameraStreamReadyRef.current=true;
+          setCameraReady(true);
+        }
+      }catch(e){
+        if(!cancelled){
+          setCameraReady(false);
+          setCameraMessage(e instanceof Error?e.message:'Impossible d’ouvrir la caméra.');
+        }
+      }
+    };
+    setCameraReady(false);
+    cameraStreamReadyRef.current=false;
+    void open();
+    return()=>{
+      cancelled=true;
+      stream?.getTracks().forEach(track=>track.stop());
+      if(cameraStreamRef.current===stream)cameraStreamRef.current=null;
+      cameraStreamReadyRef.current=false;
+      const video=cameraCaptureVideoRef.current;
+      if(video?.srcObject===stream)video.srcObject=null;
+      setCameraReady(false);
+    };
+  },[cameraOpen,cameraFacing,cameraCapturePreview?.url]);
+
   useEffect(()=>{
     if(!cameraRecording)return;
     const update=()=>{
@@ -317,6 +386,7 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     if(cameraRecorderRef.current?.state==='recording')cameraRecorderRef.current.stop();
     cameraStreamRef.current?.getTracks().forEach(track=>track.stop());
     cameraStreamReadyRef.current=false;
+    if(cameraCapturePreview)URL.revokeObjectURL(cameraCapturePreview.url);
   },[]);
 
   const activeConversation = useMemo(
@@ -434,8 +504,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     }
   };
 
-  const uploadMedia = async(file:File,type:'photo'|'video'|'voice'|'file')=>{
-    if(!client||!activeId||!userId||sending)return;
+  const uploadMedia = async(file:File,type:'photo'|'video'|'voice'|'file'):Promise<boolean>=>{
+    if(!client||!activeId||!userId||sending)return false;
     const mime=(file.type.split(';')[0]??'').toLowerCase()||(type==='file'?'application/octet-stream':'');
     const allowed:Record<'photo'|'video'|'voice'|'file',string[]> = {
       photo:['image/jpeg','image/png','image/webp','image/heic','image/heif'],
@@ -455,11 +525,11 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     const maxSize=limits[type];
     if(!allowed[type].includes(mime)){
       setError(type==='photo'?'Format photo non pris en charge.':type==='video'?'Format vidéo non pris en charge.':type==='voice'?'Format audio non pris en charge.':'Ce type de fichier n’est pas pris en charge.');
-      return;
+      return false;
     }
     if(file.size<1||file.size>maxSize){
       setError(type==='photo'?'La photo doit peser 8 Mo maximum.':type==='video'?'La vidéo doit peser 25 Mo maximum.':type==='voice'?'Le message vocal doit peser 10 Mo maximum.':'Le fichier doit peser 25 Mo maximum.');
-      return;
+      return false;
     }
     setSending(true);setError('');setNotice('');
     const path=userId+'/'+activeId+'/'+crypto.randomUUID()+'.'+fileExtension(mime,type);
@@ -482,7 +552,8 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       if(type==='file')setNotice('Pièce jointe envoyée.');
       setAttachmentMenuOpen(false);
       await Promise.all([loadMessages(activeId),loadConversations()]);
-    }catch(e){setError(describeChatError(e));}
+      return true;
+    }catch(e){setError(describeChatError(e));return false;}
     finally{setSending(false);}
   };
 
@@ -500,45 +571,40 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     if(file)void uploadMedia(file,'file');
   };
 
+  const openCamera=()=>{
+    setCameraMessage('');
+    setCameraCapturePreview(null);
+    setCameraFacing('environment');
+    setCameraOpen(true);
+  };
+
   const releaseCameraStream=()=>{
     cameraStreamRef.current?.getTracks().forEach(track=>track.stop());
     cameraStreamRef.current=null;
     cameraStreamReadyRef.current=false;
+    setCameraReady(false);
     const video=cameraCaptureVideoRef.current;
     if(video)video.srcObject=null;
   };
 
-  const prepareCameraStream=async()=>{
-    if(!navigator.mediaDevices?.getUserMedia)throw new Error('La caméra n’est pas disponible dans ce navigateur.');
-    let stream=cameraStreamRef.current;
-    if(!stream){
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-      cameraStreamRef.current=stream;
-    }
-    const video=cameraCaptureVideoRef.current;
-    if(!video)throw new Error('Impossible d’initialiser l’aperçu caméra.');
-    if(video.srcObject!==stream)video.srcObject=stream;
-    cameraStreamReadyRef.current=false;
-    video.muted=true;
-    video.playsInline=true;
-    if(video.readyState<2||video.videoWidth===0){
-      await new Promise<void>((resolve,reject)=>{
-        const ready=()=>{video.removeEventListener('loadeddata',ready);video.removeEventListener('error',failed);resolve();};
-        const failed=()=>{video.removeEventListener('loadeddata',ready);video.removeEventListener('error',failed);reject(new Error('La caméra n’a pas fourni d’image.'));};
-        video.addEventListener('loadeddata',ready,{once:true});
-        video.addEventListener('error',failed,{once:true});
-      });
-    }
-    await video.play();
-    cameraStreamReadyRef.current=true;
-    return stream;
+  const closeCamera=()=>{
+    cameraCancelledRef.current=true;
+    cameraPointerActiveRef.current=false;
+    if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
+    cameraHoldTimerRef.current=null;
+    if(cameraRecorderRef.current?.state==='recording')cameraRecorderRef.current.stop();
+    releaseCameraStream();
+    if(cameraCapturePreview)URL.revokeObjectURL(cameraCapturePreview.url);
+    setCameraCapturePreview(null);
+    setCameraRecording(false);
+    setCameraRecordingSeconds(0);
+    setCameraOpen(false);
   };
 
   const takeCameraPhoto=async()=>{
     const video=cameraCaptureVideoRef.current;
-    if(!video||video.videoWidth===0||video.videoHeight===0){
-      releaseCameraStream();
-      setError('La caméra n’a pas fourni d’image. Réessaie.');
+    if(!cameraReady||!video||video.videoWidth===0||video.videoHeight===0){
+      setCameraMessage('La caméra n’est pas encore prête. Réessaie dans un instant.');
       return;
     }
     const canvas=document.createElement('canvas');
@@ -546,24 +612,30 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     canvas.height=video.videoHeight;
     const context=canvas.getContext('2d');
     if(!context){
-      releaseCameraStream();
-      setError('Impossible de préparer la photo.');
+      setCameraMessage('Impossible de préparer la photo.');
       return;
     }
+    // Mirror the selfie preview and the resulting selfie photo.
+    if(cameraFacing==='user'){
+      context.translate(canvas.width,0);
+      context.scale(-1,1);
+    }
     context.drawImage(video,0,0,canvas.width,canvas.height);
-    const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.88));
-    releaseCameraStream();
-    if(!blob){setError('La capture photo a échoué.');return;}
+    const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.9));
+    if(!blob){
+      setCameraMessage('La capture photo a échoué.');
+      return;
+    }
     const file=new File([blob],'photo.jpg',{type:'image/jpeg'});
-    await uploadMedia(file,'photo');
+    setCameraCapturePreview({type:'photo',file,url:URL.createObjectURL(blob)});
+    setCameraReady(false);
   };
 
   const startCameraVideoRecording=()=>{
     const stream=cameraStreamRef.current;
-    if(!stream||cameraRecorderRef.current?.state==='recording')return;
+    if(!stream||!cameraReady||cameraRecorderRef.current?.state==='recording')return;
     if(typeof MediaRecorder==='undefined'){
-      setError('Cet appareil ne permet pas l’enregistrement vidéo depuis la caméra. Utilise la galerie.');
-      releaseCameraStream();
+      setCameraMessage('Cet appareil ne permet pas l’enregistrement vidéo ici. Choisis une vidéo dans la galerie.');
       return;
     }
     const choices=['video/mp4','video/webm;codecs=vp8','video/webm'];
@@ -591,79 +663,52 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
         const blob=new Blob(cameraChunksRef.current,{type:mime});
         cameraChunksRef.current=[];
         cameraRecorderRef.current=null;
-        releaseCameraStream();
         setCameraRecording(false);
         setCameraRecordingSeconds(0);
         if(cameraCancelledRef.current)return;
         if(cameraTooLargeRef.current||blob.size>25*1024*1024){
-          setError('La vidéo dépasse 25 Mo. Fais un enregistrement plus court.');
+          setCameraMessage('La vidéo dépasse 25 Mo. Maintiens moins longtemps.');
           return;
         }
         if(blob.size<1000){
-          setError('La vidéo est trop courte. Maintiens le bouton un peu plus longtemps.');
+          setCameraMessage('La vidéo est trop courte. Maintiens le bouton un peu plus longtemps.');
           return;
         }
         const file=new File([blob],'video.'+fileExtension(mime,'video'),{type:mime});
-        void uploadMedia(file,'video');
+        setCameraCapturePreview({type:'video',file,url:URL.createObjectURL(blob)});
+        setCameraReady(false);
       };
       recorder.onerror=()=>{
-        setError('L’enregistrement vidéo a échoué.');
+        setCameraMessage('L’enregistrement vidéo a échoué.');
         setCameraRecording(false);
         cameraRecorderRef.current=null;
-        releaseCameraStream();
       };
       cameraRecordingStartedAt.current=Date.now();
       setCameraRecordingSeconds(0);
       setCameraRecording(true);
       recorder.start(250);
     }catch(e){
-      releaseCameraStream();
-      setError(e instanceof Error?e.message:'Impossible de démarrer la vidéo.');
+      setCameraMessage(e instanceof Error?e.message:'Impossible de démarrer la vidéo.');
     }
   };
 
-  const startCameraPress=(event:React.PointerEvent<HTMLButtonElement>)=>{
-    if(sending||recording||cameraRecording)return;
+  const startCameraShutter=(event:React.PointerEvent<HTMLButtonElement>)=>{
+    if(!cameraReady||sending||recording||cameraRecording||cameraCapturePreview)return;
     if(event.pointerType==='mouse'&&event.button!==0)return;
     event.preventDefault();
     cameraPointerActiveRef.current=true;
     cameraLongPressRef.current=false;
-    cameraPendingActionRef.current=null;
     cameraCancelledRef.current=false;
     try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
     if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
     cameraHoldTimerRef.current=window.setTimeout(()=>{
+      if(!cameraPointerActiveRef.current)return;
       cameraLongPressRef.current=true;
-      if(cameraStreamRef.current)startCameraVideoRecording();
-    },420);
-    void prepareCameraStream().then(()=>{
-      if(cameraPendingActionRef.current==='photo'){
-        cameraPendingActionRef.current=null;
-        void takeCameraPhoto();
-      }else if(cameraPendingActionRef.current==='video-not-ready'){
-        cameraPendingActionRef.current=null;
-        releaseCameraStream();
-        setError('Pour filmer, attends que la caméra soit prête puis maintiens le bouton.');
-      }else if(!cameraPointerActiveRef.current){
-        releaseCameraStream();
-      }else if(cameraPointerActiveRef.current&&cameraLongPressRef.current){
-        startCameraVideoRecording();
-      }
-    }).catch(e=>{
-      cameraPointerActiveRef.current=false;
-      if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
-      cameraHoldTimerRef.current=null;
-      releaseCameraStream();
-      setError(e instanceof Error?e.message:'Impossible d’accéder à la caméra.');
-    });
+      startCameraVideoRecording();
+    },320);
   };
 
-  const takeCameraPhotoFromKeyboard=async()=>{
-    try{await prepareCameraStream();await takeCameraPhoto();}
-    catch(e){releaseCameraStream();setError(e instanceof Error?e.message:'Impossible d’accéder à la caméra.');}
-  };
-
-  const finishCameraPress=()=>{
+  const finishCameraShutter=()=>{
     if(!cameraPointerActiveRef.current)return;
     cameraPointerActiveRef.current=false;
     if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
@@ -672,31 +717,35 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       cameraRecorderRef.current.stop();
       return;
     }
-    if(cameraLongPressRef.current){
-      if(cameraStreamRef.current&&cameraStreamReadyRef.current){
-        releaseCameraStream();
-        setError('La caméra était encore en cours d’ouverture. Maintiens à nouveau pour filmer.');
-      }else{
-        cameraPendingActionRef.current='video-not-ready';
-      }
-      return;
-    }
-    if(cameraStreamRef.current&&cameraStreamReadyRef.current){
-      void takeCameraPhoto();
-    }else{
-      cameraPendingActionRef.current='photo';
-    }
+    if(!cameraLongPressRef.current)void takeCameraPhoto();
   };
 
-  const cancelCameraPress=()=>{
+  const cancelCameraShutter=()=>{
     cameraPointerActiveRef.current=false;
     cameraCancelledRef.current=true;
     if(cameraHoldTimerRef.current!==null)window.clearTimeout(cameraHoldTimerRef.current);
     cameraHoldTimerRef.current=null;
     if(cameraRecorderRef.current?.state==='recording')cameraRecorderRef.current.stop();
-    else releaseCameraStream();
   };
 
+  const retakeCameraMedia=()=>{
+    if(cameraCapturePreview)URL.revokeObjectURL(cameraCapturePreview.url);
+    setCameraCapturePreview(null);
+    setCameraMessage('');
+    cameraCancelledRef.current=false;
+  };
+
+  const sendCameraMedia=async()=>{
+    const captured=cameraCapturePreview;
+    if(!captured||sending)return;
+    const success=await uploadMedia(captured.file,captured.type);
+    if(success){
+      URL.revokeObjectURL(captured.url);
+      setCameraCapturePreview(null);
+      setCameraOpen(false);
+      setCameraMessage('');
+    }
+  };
 
   const toggleVoiceRecording=async()=>{
     if(recording){
@@ -862,7 +911,6 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
             })}
             <div ref={endRef}/>
           </div>
-          <video ref={cameraCaptureVideoRef} className="chat-camera-source" muted playsInline autoPlay aria-hidden="true"/>
           {attachmentMenuOpen&&<div className="chat-attachment-menu" role="group" aria-label="Options de pièce jointe">
             <button type="button" onClick={()=>{setAttachmentMenuOpen(false);galleryInputRef.current?.click();}}>
               <span>▧</span><span><strong>Photos et vidéos</strong><small>Choisir dans la galerie</small></span>
@@ -878,17 +926,13 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
               <button
                 type="button"
                 className={cameraRecording?'chat-camera-button is-recording':'chat-camera-button'}
-                onPointerDown={startCameraPress}
-                onPointerUp={finishCameraPress}
-                onClick={event=>{if(event.detail===0)void takeCameraPhotoFromKeyboard();}}
-                onPointerCancel={cancelCameraPress}
-                onContextMenu={event=>event.preventDefault()}
-                disabled={sending||recording}
-                aria-label="Appui court : prendre une photo. Maintenir : enregistrer une vidéo."
-                title="Appui court : photo · Maintenir : vidéo"
+                onClick={openCamera}
+                disabled={sending||recording||cameraOpen}
+                aria-label="Ouvrir la caméra"
+                title="Ouvrir la caméra"
               >
-                <span className="chat-camera-symbol">{cameraRecording?'■':'📷'}</span>
-                <span className="chat-camera-label">{cameraRecording?'Vidéo '+cameraRecordingSeconds+' s':'Caméra'}</span>
+                <span className="chat-camera-symbol">📷</span>
+                <span className="chat-camera-label">Caméra</span>
               </button>
               <button type="button" className={attachmentMenuOpen?'chat-tool-button is-active':'chat-tool-button'} onClick={()=>setAttachmentMenuOpen(value=>!value)} disabled={sending||recording||cameraRecording} aria-label="Joindre une photo de la galerie ou un fichier" aria-expanded={attachmentMenuOpen} title="Joindre">＋</button>
               <button type="button" className={recording?'chat-tool-button recording':'chat-tool-button'} onClick={()=>void toggleVoiceRecording()} disabled={sending||cameraRecording} aria-label={recording?'Arrêter le message vocal':'Enregistrer un message vocal'} title={recording?'Arrêter le vocal':'Message vocal'}>{recording?'■':'🎙'}</button>
@@ -967,6 +1011,59 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
             </div>}
         </>
       )}
+
+      {cameraOpen&&<div className="chat-camera-overlay" role="dialog" aria-modal="true" aria-label="Caméra Nutri-Local">
+        <div className="chat-camera-stage">
+          {cameraCapturePreview
+            ?cameraCapturePreview.type==='photo'
+              ?<img className="chat-camera-captured-image" src={cameraCapturePreview.url} alt="Photo prise avec la caméra"/>
+              :<video className="chat-camera-captured-video" src={cameraCapturePreview.url} controls playsInline/>
+            :<video
+              ref={cameraCaptureVideoRef}
+              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'}
+              autoPlay
+              muted
+              playsInline
+            />}
+          {!cameraCapturePreview&&!cameraReady&&!cameraMessage&&<div className="chat-camera-loading"><span className="chat-camera-spinner"/><strong>Ouverture de la caméra…</strong></div>}
+          {!cameraCapturePreview&&cameraReady&&<div className="chat-camera-live-hint">
+            {cameraRecording
+              ?<><span className="chat-camera-rec-dot"/> ENREGISTREMENT · {cameraRecordingSeconds}s</>
+              :'Appuie pour une photo · Maintiens pour filmer'}
+          </div>}
+          <div className="chat-camera-topbar">
+            <button type="button" className="chat-camera-close" onClick={closeCamera} aria-label="Fermer la caméra">×</button>
+            <div className="chat-camera-title">{cameraCapturePreview?'Prévisualisation':'Caméra'}</div>
+            {!cameraCapturePreview
+              ?<button type="button" className="chat-camera-switch" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(current=>current==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Changer de caméra" title="Changer de caméra">↻</button>
+              :<span className="chat-camera-switch-placeholder"/>}
+          </div>
+          {cameraMessage&&<div className="chat-camera-message" role="status">{cameraMessage}</div>}
+          {cameraCapturePreview
+            ?<div className="chat-camera-review-actions">
+              <button type="button" className="chat-camera-retake" onClick={retakeCameraMedia} disabled={sending}>Reprendre</button>
+              <button type="button" className="chat-camera-send" onClick={()=>void sendCameraMedia()} disabled={sending}>
+                {sending?'Envoi…':cameraCapturePreview.type==='photo'?'Envoyer la photo':'Envoyer la vidéo'}
+              </button>
+            </div>
+            :<div className="chat-camera-controls">
+              <button type="button" className="chat-camera-gallery" onClick={()=>{closeCamera();galleryInputRef.current?.click();}} disabled={!cameraReady||cameraRecording} aria-label="Choisir dans la galerie">▧</button>
+              <button
+                type="button"
+                className={cameraRecording?'chat-camera-shutter is-recording':'chat-camera-shutter'}
+                onPointerDown={startCameraShutter}
+                onPointerUp={finishCameraShutter}
+                onPointerCancel={cancelCameraShutter}
+                onContextMenu={event=>event.preventDefault()}
+                onClick={event=>{if(event.detail===0&&cameraReady&&!cameraRecording)void takeCameraPhoto();}}
+                disabled={!cameraReady&&!cameraRecording}
+                aria-label="Appui court pour prendre une photo, maintien pour enregistrer une vidéo"
+                title="Appuie pour une photo · Maintiens pour une vidéo"
+              ><span/></button>
+              <button type="button" className="chat-camera-switch-bottom" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(current=>current==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Retourner la caméra">↻</button>
+            </div>}
+        </div>
+      </div>}
 
       {previewMedia&&<div className="chat-media-preview" role="dialog" aria-modal="true" aria-label={previewMedia.type==='photo'?'Photo temporaire':'Vidéo temporaire'} onClick={closeMediaPreview}>
         <button type="button" className="chat-media-preview-close" aria-label="Fermer le média" onClick={closeMediaPreview}>×</button>
