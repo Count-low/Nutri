@@ -410,6 +410,13 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   },[cameraOpen,cameraFacing,cameraCapturePreview?.url]);
 
   useEffect(()=>{
+    if(!cameraLevelEnabled)return;
+    const onOrientation=(event:DeviceOrientationEvent)=>setCameraLevelAngle(typeof event.gamma==='number'?Math.max(-45,Math.min(45,event.gamma)):0);
+    window.addEventListener('deviceorientation',onOrientation);
+    return()=>window.removeEventListener('deviceorientation',onOrientation);
+  },[cameraLevelEnabled]);
+
+  useEffect(()=>{
     if(!cameraRecording)return;
     const update=()=>{
       const seconds=Math.max(0,Math.floor((Date.now()-cameraRecordingStartedAt.current)/1000));
@@ -834,9 +841,21 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
   };
 
   const sendCameraMedia=async()=>{
-    const captured=cameraCapturePreview;
-    if(!captured||sending)return;
-    const success=await uploadMedia(captured.file,captured.type);
+    const captured=cameraCapturePreview;if(!captured||sending)return;
+    let fileToSend=captured.file;
+    if(captured.type==='photo'&&cameraFilter!=='original'){
+      try{
+        const image=new Image();image.src=captured.url;
+        await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('Impossible de préparer le filtre.'));});
+        const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+        const context=canvas.getContext('2d');if(!context)throw new Error('Filtre indisponible.');
+        const map:Record<string,string>={warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',vivid:'saturate(1.55) contrast(1.08)',fade:'contrast(.88) brightness(1.08) saturate(.72)'};
+        context.filter=map[cameraFilter]||'none';context.drawImage(image,0,0,canvas.width,canvas.height);
+        const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));if(!blob)throw new Error('Impossible d’appliquer le filtre.');
+        fileToSend=new File([blob],'photo-filtre.jpg',{type:'image/jpeg'});
+      }catch(e){setCameraMessage(e instanceof Error?e.message:'Impossible d’appliquer le filtre.');return;}
+    }
+    const success=await uploadMedia(fileToSend,captured.type);
     if(success){
       URL.revokeObjectURL(captured.url);
       setCameraCapturePreview(null);
@@ -1111,24 +1130,19 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
       )}
 
       {cameraOpen&&<div className="chat-camera-overlay" role="dialog" aria-modal="true" aria-label="Caméra Nutri-Local">
-        <div className={cameraCapturePreview?"chat-camera-stage is-review":"chat-camera-stage"}>
+        <div className={cameraCapturePreview?"chat-camera-stage is-review":"chat-camera-stage"} onTouchStart={handleCameraTouchStart} onTouchMove={handleCameraTouchMove} onTouchEnd={handleCameraTouchEnd} onTouchCancel={handleCameraTouchEnd}>
           {cameraCapturePreview
             ?cameraCapturePreview.type==='photo'
-              ?<img className="chat-camera-captured-image" src={cameraCapturePreview.url} alt="Photo prise avec la caméra"/>
+              ?<img className="chat-camera-captured-image" src={cameraCapturePreview.url} alt="Photo prise avec la caméra" style={{filter:({original:"none",warm:"sepia(.22) saturate(1.2)",mono:"grayscale(1)",vivid:"saturate(1.55) contrast(1.08)",fade:"contrast(.88) brightness(1.08) saturate(.72)"} as Record<string,string>)[cameraFilter]||"none"}}/>
               :<video className="chat-camera-captured-video" src={cameraCapturePreview.url} autoPlay muted loop playsInline/>
             :<video
               ref={cameraCaptureVideoRef}
-              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'} style={{filter:({original:"none",warm:"sepia(.22) saturate(1.2)",mono:"grayscale(1)",vivid:"saturate(1.55) contrast(1.08)",fade:"contrast(.88) brightness(1.08) saturate(.72)"} as Record<string,string>)[cameraFilter]??"none"}}
+              className={cameraFacing==='user'?'chat-camera-live is-selfie':'chat-camera-live'} style={{transform:'scale('+String(cameraZoom/(cameraZoom>=cameraNativeZoomMinRef.current?Math.min(cameraZoom,cameraNativeZoomMaxRef.current||1):cameraNativeZoomMinRef.current))+')'}}
               autoPlay
               muted
               playsInline
             />}
           {!cameraCapturePreview&&!cameraReady&&!cameraMessage&&<div className="chat-camera-loading"><span className="chat-camera-spinner"/><strong>Ouverture de la caméra…</strong></div>}
-          {!cameraCapturePreview&&cameraReady&&<div className="chat-camera-live-hint">
-            {cameraRecording
-              ?<><span className="chat-camera-rec-dot"/> {cameraRecordingSeconds}s · ENREGISTREMENT</>
-              :'Appui court : photo · Maintien : vidéo'}
-          </div>}
           {!cameraCapturePreview&&<>
             <div className="chat-camera-topbar camera-topbar-snap">
               <button type="button" className="chat-camera-close" onClick={closeCamera} aria-label="Fermer la caméra">×</button>
@@ -1136,37 +1150,34 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
               <div className="camera-topbar-tools">
                 {cameraFlashSupported&&<button type="button" className={cameraFlashEnabled?'camera-tool-button is-active':'camera-tool-button'} onClick={()=>void toggleCameraFlash()} aria-label={cameraFlashEnabled?'Désactiver le flash':'Activer le flash'}>ϟ</button>}
                 <button type="button" className={cameraGridEnabled?'camera-tool-button is-active':'camera-tool-button'} onClick={()=>setCameraGridEnabled(v=>!v)} aria-label="Afficher la grille">▦</button>
+                <button type="button" className={cameraLevelEnabled?'camera-tool-button is-active':'camera-tool-button'} onClick={()=>void toggleCameraLevel()} aria-label="Afficher le niveau">⌁</button>
               </div>
             </div>
             {cameraMessage&&<div className="chat-camera-message" role="status">{cameraMessage}</div>}
-            {cameraGridEnabled&&<div className="camera-composition-grid" aria-hidden="true"><i/><i/><i/><i/></div>}
-            <div className="camera-side-tools">
-              <button type="button" className="camera-tool-button" onClick={()=>void changeCameraZoom(Math.max(cameraZoomRange?.min??1,cameraZoom-0.2))} disabled={!cameraZoomRange||cameraRecording} aria-label="Dézoomer">−</button>
-              <span>{cameraZoom.toFixed(1)}×</span>
-              <button type="button" className="camera-tool-button" onClick={()=>void changeCameraZoom(Math.min(cameraZoomRange?.max??1,cameraZoom+0.2))} disabled={!cameraZoomRange||cameraRecording} aria-label="Zoomer">+</button>
-              <button type="button" className="camera-tool-button" onClick={()=>{setCameraReady(false);setCameraMessage('');setCameraFacing(v=>v==='environment'?'user':'environment');}} disabled={!cameraReady||cameraRecording} aria-label="Changer de caméra">↻</button>
+            {cameraGridEnabled&&<div className="camera-composition-grid" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i}/>)}</div>}
+            {cameraLevelEnabled&&<div className="camera-level-indicator" aria-hidden="true"><span style={{transform:"rotate("+cameraLevelAngle+"deg)"}}/><i/></div>}
+            <div className="camera-side-tools camera-zoom-presets">
+              <button type="button" className={Math.abs(cameraZoom-0.5)<0.08?"camera-zoom-preset is-active":"camera-zoom-preset"} onClick={()=>void changeCameraZoom(0.5)} disabled={!cameraReady||cameraRecording}>0.5×</button>
+              <button type="button" className={Math.abs(cameraZoom-1)<0.08?"camera-zoom-preset is-active":"camera-zoom-preset"} onClick={()=>void changeCameraZoom(1)} disabled={!cameraReady||cameraRecording}>1×</button>
+              <button type="button" className={Math.abs(cameraZoom-(cameraZoomRange?.max??1))<0.08?"camera-zoom-preset is-active":"camera-zoom-preset"} onClick={()=>void changeCameraZoom(cameraZoomRange?.max??1)} disabled={!cameraReady||cameraRecording}>MAX</button>
             </div>
           </>}
           {cameraCapturePreview
-            ?<div className="chat-camera-review-actions">
+            ?<>
+            <div className="chat-camera-review-actions">
+              {cameraCapturePreview.type==='photo'&&<button type="button" className="camera-review-filter-toggle" onClick={()=>setCameraFilterMenuOpen(v=>!v)} disabled={sending}>Filtres</button>}
               <button type="button" className="chat-camera-retake" onClick={retakeCameraMedia} disabled={sending}>Reprendre</button>
               <button type="button" className="chat-camera-send" onClick={()=>void sendCameraMedia()} disabled={sending}>
                 {sending?'Envoi…':cameraCapturePreview.type==='photo'?'Envoyer':'Envoyer'}
               </button>
             </div>
+            {cameraCapturePreview.type==='photo'&&cameraFilterMenuOpen&&<div className="camera-review-filter-panel" role="group" aria-label="Choisir un filtre">
+              {[
+                {id:'original',label:'Original',css:'none'},{id:'warm',label:'Chaud',css:'sepia(.22) saturate(1.2)'},{id:'mono',label:'N&B',css:'grayscale(1)'},{id:'vivid',label:'Vif',css:'saturate(1.55) contrast(1.08)'},{id:'fade',label:'Doux',css:'contrast(.88) brightness(1.08) saturate(.72)'}
+              ].map(item=><button type="button" key={item.id} className={cameraFilter===item.id?'camera-filter-chip is-selected':'camera-filter-chip'} onClick={()=>setCameraFilter(item.id)}><span className="camera-filter-swatch" style={{filter:item.css}}/><small>{item.label}</small></button>)}
+            </div>}
+            </>
             :<div className="chat-camera-controls camera-controls-snap">
-              <div className="camera-filter-strip" role="group" aria-label="Filtres photo">
-                {[
-                  {id:'original',label:'Original',css:'none'},
-                  {id:'warm',label:'Chaud',css:'sepia(.22) saturate(1.2)'},
-                  {id:'mono',label:'N&B',css:'grayscale(1)'},
-                  {id:'vivid',label:'Vif',css:'saturate(1.55) contrast(1.08)'},
-                  {id:'fade',label:'Doux',css:'contrast(.88) brightness(1.08) saturate(.72)'}
-                ].map(item=><button type="button" key={item.id} className={cameraFilter===item.id?'camera-filter-chip is-selected':'camera-filter-chip'} onClick={()=>setCameraFilter(item.id)} disabled={!cameraReady||cameraRecording}>
-                  <span className="camera-filter-swatch" style={{filter:item.css}}/>
-                  <small>{item.label}</small>
-                </button>)}
-              </div>
               <div className="camera-bottom-row">
                 <button type="button" className="chat-camera-gallery camera-gallery-snap" onClick={()=>{closeCamera();galleryInputRef.current?.click();}} disabled={!cameraReady||cameraRecording} aria-label="Ouvrir la galerie">
                   <span>▧</span><small>Galerie</small>
