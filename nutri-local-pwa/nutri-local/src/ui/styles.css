@@ -1919,3 +1919,137 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
     min-height:42px!important;
   }
 }
+
+
+/* Viseur de prévisualisation : aucune surcouche, aucun texte, aucune bande grise. */
+.chat-camera-stage.is-review{
+  width:100vw!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  max-width:none!important;
+  max-height:100dvh!important;
+  background:#000!important;
+  overflow:hidden!important;
+}
+.chat-camera-stage.is-review .chat-camera-topbar,
+.chat-camera-stage.is-review .chat-camera-message,
+.chat-camera-stage.is-review .chat-camera-live-hint,
+.chat-camera-stage.is-review .chat-camera-controls{
+  display:none!important;
+}
+.chat-camera-stage.is-review .chat-camera-captured-image,
+.chat-camera-stage.is-review .chat-camera-captured-video{
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  background:#000!important;
+  border:0!important;
+  border-radius:0!important;
+}
+
+/* Uniquement deux boutons autonomes au bas de la photo : aucun conteneur visible. */
+.chat-camera-stage.is-review .chat-camera-review-actions{
+  position:absolute!important;
+  left:0!important;
+  right:0!important;
+  bottom:0!important;
+  z-index:20!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:20px!important;
+  width:100%!important;
+  padding:0 18px calc(env(safe-area-inset-bottom,0px) + 10px)!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  outline:0!important;
+  background:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  transform:none!important;
+}
+.chat-camera-stage.is-review .chat-camera-review-actions::before,
+.chat-camera-stage.is-review .chat-camera-review-actions::after{
+  content:none!important;
+  display:none!important;
+  background:none!important;
+}
+.chat-camera-stage.is-review .chat-camera-retake,
+.chat-camera-stage.is-review .chat-camera-send{
+  flex:0 1 164px!important;
+  width:min(42vw,164px)!important;
+  min-width:0!important;
+  min-height:48px!important;
+  padding:10px 12px!important;
+  border-radius:999px!important;
+  box-shadow:0 4px 16px rgba(0,0,0,.24)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.chat-camera-stage.is-review .chat-camera-retake{
+  border:1px solid rgba(255,255,255,.55)!important;
+  background:rgba(20,24,21,.58)!important;
+  color:#fff!important;
+}
+.chat-camera-stage.is-review .chat-camera-send{
+  border:1px solid rgba(190,255,215,.72)!important;
+  background:rgba(126,218,162,.92)!important;
+  color:#10291b!important;
+}
+
+/* Zoom natif du capteur, disponible uniquement si le navigateur l'expose. */
+.chat-camera-zoom-control{
+  grid-column:1/-1;
+  justify-self:center;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:min(250px,72vw);
+  margin:0 0 2px;
+  padding:0;
+  color:#fff;
+  font-size:11px;
+  font-weight:800;
+  text-shadow:0 1px 5px #000b;
+}
+.chat-camera-zoom-control span{
+  min-width:34px;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+.chat-camera-zoom-control input{
+  flex:1;
+  min-width:0;
+  accent-color:#fff;
+  touch-action:pan-x;
+}
+@media(min-width:700px){
+  .chat-camera-stage.is-review .chat-camera-review-actions{
+    left:50%!important;
+    right:auto!important;
+    width:min(440px,calc(100vw - 40px))!important;
+    padding-bottom:18px!important;
+    transform:translateX(-50%)!important;
+  }
+}
+@media(max-height:560px){
+  .chat-camera-stage.is-review .chat-camera-review-actions{
+    padding-bottom:calc(env(safe-area-inset-bottom,0px) + 4px)!important;
+  }
+  .chat-camera-stage.is-review .chat-camera-retake,
+  .chat-camera-stage.is-review .chat-camera-send{
+    min-height:42px!important;
+  }
+  .chat-camera-zoom-control{margin-bottom:0}
+}
