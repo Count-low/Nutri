@@ -48,6 +48,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db,on
   const [friends,setFriends]=useState(0);
   const [userId,setUserId]=useState('');
   const [loading,setLoading]=useState(true);
+  const [profileAppearanceReady,setProfileAppearanceReady]=useState(false);
   const [error,setError]=useState('');
   const [section,setSection]=useState<ProfileSection>('posts');
   const [meals,setMeals]=useState<MealGroup[]>([]);
@@ -105,20 +106,29 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db,on
   },[userId]);
   useEffect(()=>{
     let cancelled=false;
+    setProfileAppearanceReady(false);
+    setAvatarUrl(null);
+    setAvatarPath(null);
     const load=async()=>{
       const client=supabase;
-      if(!client){setLoading(false);setError('Service de profil indisponible.');return;}
+      if(!client){setLoading(false);setError('Service de profil indisponible.');setProfileAppearanceReady(true);return;}
       try{
         const {data:userData,error:userError}=await client.auth.getUser();
         if(userError||!userData.user) throw new Error('Reconnecte-toi pour afficher ton profil.');
         const id=userData.user.id;
         setUserId(id);
-        const [postResult,friendResult]=await Promise.all([
+
+        // Charger la personnalisation en parallèle des autres données évite
+        // d'afficher la couleur par défaut avant la vraie couleur du compte.
+        const [postResult,friendResult,profileResult]=await Promise.all([
           client.from('nutri_social_posts').select('id,post_type,content,image_path,created_at').eq('user_id',id).order('created_at',{ascending:false}).limit(60),
           client.rpc('get_nutri_social_friends'),
+          client.from('profiles').select('avatar_path,wall_color').eq('user_id',id).maybeSingle(),
         ]);
         if(postResult.error) throw postResult.error;
         if(friendResult.error) throw friendResult.error;
+        if(cancelled)return;
+
         const rows=(postResult.data??[]) as OwnPost[];
         const enriched=await Promise.all(rows.map(async post=>{
           if(!post.image_path)return post;
@@ -130,26 +140,32 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db,on
         setFriends(Array.isArray(friendResult.data)?friendResult.data.length:0);
         setError('');
 
-        // La lecture des options de personnalisation est indépendante du compteur
-        // d'amis : une migration de profil manquante ne doit pas casser le profil.
-        const {data:profileData,error:profileError}=await client
-          .from('profiles').select('avatar_path,wall_color').eq('user_id',id).maybeSingle();
-        if(profileError){
+        if(profileResult.error){
           setProfileNotice('Pour activer la photo et la couleur du profil, applique la migration de personnalisation dans Supabase.');
-          return;
+          setAvatarPath(null);
+          setAvatarUrl(null);
+          setWallColor(DEFAULT_WALL_COLOR);
+          setSavedWallColor(DEFAULT_WALL_COLOR);
+        }else{
+          const profileData=profileResult.data;
+          const nextAvatarPath=(profileData?.avatar_path as string|null)??null;
+          const nextWallColor=(profileData?.wall_color as string|null)??DEFAULT_WALL_COLOR;
+          const safeWallColor=/^#[0-9A-Fa-f]{6}$/.test(nextWallColor)?nextWallColor:DEFAULT_WALL_COLOR;
+          setAvatarPath(nextAvatarPath);
+          setWallColor(safeWallColor);
+          setSavedWallColor(safeWallColor);
+          if(nextAvatarPath){
+            const {data:avatarData}=await client.storage.from('nutri-profile-assets').createSignedUrl(nextAvatarPath,3600);
+            if(!cancelled)setAvatarUrl(avatarData?.signedUrl??null);
+          }else if(!cancelled)setAvatarUrl(null);
         }
-        const nextAvatarPath=(profileData?.avatar_path as string|null)??null;
-        const nextWallColor=(profileData?.wall_color as string|null)??DEFAULT_WALL_COLOR;
-        setAvatarPath(nextAvatarPath);
-        const safeWallColor=/^#[0-9A-Fa-f]{6}$/.test(nextWallColor)?nextWallColor:DEFAULT_WALL_COLOR;
-        setWallColor(safeWallColor);
-        setSavedWallColor(safeWallColor);
-        if(nextAvatarPath){
-          const {data:avatarData}=await client.storage.from('nutri-profile-assets').createSignedUrl(nextAvatarPath,3600);
-          if(!cancelled)setAvatarUrl(avatarData?.signedUrl??null);
-        }else if(!cancelled)setAvatarUrl(null);
       }catch(e){if(!cancelled)setError(e instanceof Error?e.message:String(e));}
-      finally{if(!cancelled)setLoading(false);}
+      finally{
+        if(!cancelled){
+          setProfileAppearanceReady(true);
+          setLoading(false);
+        }
+      }
     };
     void load();void loadMeals().catch(e=>{if(!cancelled)setError(e instanceof Error?e.message:String(e));});
     return()=>{cancelled=true;};
@@ -227,7 +243,7 @@ export function ProfileScreen({profileName,mealCount,foodCount,recipeCount,db,on
   const filteredMeals=useMemo(()=>meals.filter(meal=>(categoryFilter==='all'||meal.categoryId===categoryFilter)&&(mealFilter==='liked'?liked.includes(meal.id):mealFilter==='archived'?archived.includes(meal.id):!archived.includes(meal.id))),[meals,categoryFilter,mealFilter,liked,archived]);
   const categoriesInMeals=useMemo(()=>categories.filter(cat=>meals.some(meal=>meal.categoryId===cat.id)),[categories,meals]);
   return <section className="profile-screen">
-    <div className="profile-cover" style={{background:wallColor}}><span>MON PROFIL · NUTRI</span><div className="profile-avatar-large">{avatarPreview||avatarUrl?<img src={avatarPreview??avatarUrl??''} alt="Avatar du profil" style={{transform:avatarPreview? 'scale('+avatarZoom+')':undefined}}/>:profileName.trim().slice(0,1).toUpperCase()||'N'}</div></div>
+    <div className="profile-cover" aria-hidden={!profileAppearanceReady} style={{background:profileAppearanceReady?wallColor:'transparent',opacity:profileAppearanceReady?1:0}}><span>MON PROFIL · NUTRI</span><div className="profile-avatar-large">{avatarPreview||avatarUrl?<img src={avatarPreview??avatarUrl??''} alt="Avatar du profil" style={{transform:avatarPreview? 'scale('+avatarZoom+')':undefined}}/>:profileName.trim().slice(0,1).toUpperCase()||'N'}</div></div>
     <div className="profile-identity">
       <div className="profile-name-row"><div><h1>{profileName}</h1></div><button type="button" className="secondary-button compact" onClick={()=>{if(editing){setWallColor(savedWallColor);setDraft(bio);setEditing(false);}else{setDraft(bio);setEditing(true);}}}>Modifier le profil</button></div>
       {editing?<div className="profile-customisation-editor">
