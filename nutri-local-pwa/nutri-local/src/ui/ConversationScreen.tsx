@@ -667,9 +667,11 @@ export function ConversationScreen({onOpenProfile}:{onOpenProfile?:(userId:strin
     }
     setCameraZoom(next);
   };
-  const cameraTouchDistance=(touches:TouchList)=>{
+  const cameraTouchDistance=(touches:React.TouchList)=>{
     if(touches.length<2)return 0;
-    return Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+    const first=touches.item(0),second=touches.item(1);
+    if(!first||!second)return 0;
+    return Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY);
   };
   const handleCameraTouchStart=(event:React.TouchEvent<HTMLDivElement>)=>{
     if(event.touches.length===2){cameraPinchStartDistanceRef.current=cameraTouchDistance(event.touches);cameraPinchStartZoomRef.current=cameraZoom;}
