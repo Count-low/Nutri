@@ -2377,3 +2377,21 @@ body:has(.conversation-screen.is-chat-active){overflow:hidden;overscroll-behavio
 @keyframes camera-recording-pulse{50%{opacity:.45}}
 .chat-camera-shutter.is-recording{border-color:#ff3434!important}
 .chat-camera-shutter.is-recording span{background:#ff3434!important;border-radius:9px!important;transform:scale(.62)}
+
+
+/* Preserve the full camera sensor field of view. Rotate landscape sensor output
+   into portrait rather than filling the screen by cropping/zooming it. */
+.chat-camera-stage:not(.is-review) .chat-camera-live{
+  object-fit:contain!important;
+  object-position:center center!important;
+  background:#050505!important;
+}
+.chat-camera-stage:not(.is-review) .chat-camera-live.is-sensor-landscape{
+  inset:auto!important;
+  top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+  width:100dvh!important;height:100vw!important;
+  max-width:none!important;max-height:none!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  transform-origin:center center!important;
+}
